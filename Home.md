@@ -1,21 +1,11 @@
-This is an implementation of invokedynamic-based multi-language linking and
-metaobject protocol framework. Such framework allows JVM classes emitted by
-one language runtime to invoke methods, read and write properties, and so
-forth, on objects from a different language runtime, within a single JVM
-instance.
+This is an implementation of invokedynamic-based multi-language linking and metaobject protocol framework. Such framework allows JVM classes emitted by one language runtime to invoke methods, read and write properties, and so forth, on objects from a different language runtime, within a single JVM instance. As a special case, it can be conveniently used to manipulate POJOs from non-Java language runtimes running on the JVM.
 
 It consists of two different parts:
 
-* a linker composition framework that allows invokedynamic linkers for
-multiple languages to be discovered in classpath, loaded, and composed into a
-single "master" linker, and
-* a set of method naming and argument passing conventions, used through
-invokedynamic that make up the commonly understood metaobject protocol.
+* a linker composition framework that allows invokedynamic linkers for multiple languages to be discovered in classpath, loaded, and composed into a single "master" linker, and
+* a set of method naming and argument passing conventions, used through invokedynamic that make up the commonly understood metaobject protocol.
 
-As an added bonus, it also contains a POJO linker that allows your language to
-link with plain Java objects. It manages conformance to JavaBeans
-specification, and provides full support for vararg methods and optimized
-overloaded method resolution.
+As an added bonus, it also contains a POJO linker that allows your language to link with plain Java objects. It manages conformance to JavaBeans specification, and provides full support for vararg methods and optimized overloaded method resolution.
 
 Building
 ========
@@ -23,10 +13,7 @@ Here's how to build the JAR file:
 
     ant jar
 
-Note that this will download a private copy of OpenJDK into the build
-directory (about 60MB). The build process has been tested to work on Mac OS X.
-There is experimental build support for Linux. There is currently no build
-support on Windows.
+Note that this will download a private copy of OpenJDK into the build directory (about 60MB). The build process has been tested to work on Mac OS X. There is experimental build support for Linux. There is currently no build support on Windows.
 
 Here's how to test the JAR file:
 
@@ -35,15 +22,11 @@ Here's how to test the JAR file:
 Known issues
 ============
 
-* It doesn't currently work with Rémi Forax's JSR-292 backport, as the backport
-was not updated to reflect newest JSR-292
+* It doesn't currently work with Rémi Forax's JSR-292 backport, as the backport was not updated to reflect newest JSR-292
 
 Using the library
 =================
-Suppose you have a language runtime and want to both use the linker and MOP of
-other languages (be able to access objects of other runtimes) and want other
-language runtimes to be serviced by your linker and MOP (be able to expose your
-runtime's objects to other runtimes).
+Suppose you have a language runtime and want to both use the linker and MOP of other languages (be able to access objects of other runtimes) and want other language runtimes to be serviced by your linker and MOP (be able to expose your runtime's objects to other runtimes).
 
 Here's what you need to do in detail:
 
@@ -67,11 +50,7 @@ class MyLanguageRuntime {
     }
 }
 ```
-Now, from every class you emit that uses invokedynamic, you would need to emit
-an invokedynamic instruction that specifies this method as its bootstrap
-method. I.e. if you used the ASM 4 library and wanted to emit an invokedynamic
-call to a property getter "color" that you'd expect to return a string, you'd
-do:
+Now, from every class you emit that uses invokedynamic, you would need to emit an invokedynamic instruction that specifies this method as its bootstrap method. I.e. if you used the ASM 4 library and wanted to emit an invokedynamic call to a property getter "color" that you'd expect to return a string, you'd do:
 ```java
 mv.visitIndyMethodInsn("dyn:getProp:color", "(Ljava/lang/Object;)Ljava/lang/String;",
     new MHandle(MHandle.REF_invokeStatic, "org/mycompany/mylanguage/MyLanguageRuntime",
@@ -79,18 +58,11 @@ mv.visitIndyMethodInsn("dyn:getProp:color", "(Ljava/lang/Object;)Ljava/lang/Stri
         MethodHandles.Lookup.class, String.class, MethodType.class).toMethodDescriptorString()),
     new Object[0]);
 ```
-Note how you used `MonomorphicCallSite`, a special subclass of CallSite provided
-by the library that implements a monomorphic inline cache. It is actually a
-subclass of another library class, `RelinkableCallSite` that allows you to
-implement any inline caching strategy you wish.
+Note how you used `MonomorphicCallSite`, a special subclass of CallSite provided by the library that implements a monomorphic inline cache. It is actually a subclass of another library class, `RelinkableCallSite` that allows you to implement any inline caching strategy you wish.
 
 Even easier use of the linker facility
 --------------------------------------
-The above code for creating the bootstrap method and the default dynamic linker
-is so generic, that the library actually provides the class named
-`org.dynalang.dynalink.support.DefaultBootstrapper` as a convenience that
-actually implements the above functionality, so you can simply replace the above
-ASM 4 example for dynamically getting the property "color" of an object with:
+The above code for creating the bootstrap method and the default dynamic linker is so generic, that the library actually provides the class named `org.dynalang.dynalink.support.DefaultBootstrapper` as a convenience that actually implements the above functionality, so you can simply replace the above ASM 4 example for dynamically getting the property "color" of an object with:
 ```java
 mv.visitIndyMethodInsn("dyn:getProp:color", "(Ljava/lang/Object;)Ljava/lang/String;",
     new MHandle(MHandle.REF_invokeStatic, "org/dynalang/dynalink/support/DefaultBootstrapper",
@@ -102,24 +74,9 @@ And you need not write your own bootstrap method.
 
 Having your own language linker
 -------------------------------
-That's it, now every `invokedynamic` call will go through the linker. The
-linker created by the `DynamicLinkerFactory` actually manages a collection of
-instances of classes that all implement
-`org.dynalang.dynalink.GuardingDynamicLinker` interface. If your runtime has
-its own object model, you need to create an implementation of this interface
-yourself to provide MOP functionality for your own language. The
-`DynamicLinkerFactory` uses the JAR service mechanism, and will look into a
-file named `META-INF/services/org.dynalang.dynalink.GuardingDynamicLinker` in
-every JAR file of the actual class loader. (By default, this is the thread
-context class loader. The factory has a method for setting a different class
-loader.) Therefore, if you wish for your language linker to be discovered by
-other language runtimes, you should have this file in the JAR file of your
-language runtime distribution, and declare its class name in it.
+That's it, now every `invokedynamic` call will go through the linker. The linker created by the `DynamicLinkerFactory` actually manages a collection of instances of classes that all implement `org.dynalang.dynalink.GuardingDynamicLinker` interface. If your runtime has its own object model, you need to create an implementation of this interface yourself to provide MOP functionality for your own language. The `DynamicLinkerFactory` uses the JAR service mechanism, and will look into a file named `META-INF/services/org.dynalang.dynalink.GuardingDynamicLinker` in every JAR file of the actual class loader. (By default, this is the thread context class loader. The factory has a method for setting a different class loader.) Therefore, if you wish for your language linker to be discovered by other language runtimes, you should have this file in the JAR file of your language runtime distribution, and declare its class name in it.
 
-However, when you are creating a linker for your own use, you might want to
-explicitly create an instance of your guarding linker and make sure that the
-master linker gives it priority. You can do this by changing the code for
-creating the linker in `MyLanguageRuntime` to:
+However, when you are creating a linker for your own use, you might want to explicitly create an instance of your guarding linker and make sure that the master linker gives it priority. You can do this by changing the code for creating the linker in `MyLanguageRuntime` to:
 ```java
 private static final DynamicLinker linker;
 static {
@@ -129,55 +86,24 @@ static {
     linker = factory.createLinker();
 }
 ```
-The factory is smart enough that even if it discovers the `MyLanguageLinker`
-class through the JAR service mechanism, it will ignore it if you supplied a
-pre-created prioritized instance.
+The factory is smart enough that even if it discovers the `MyLanguageLinker` class through the JAR service mechanism, it will ignore it if you supplied a pre-created prioritized instance.
 
 Guarding linker?
 ----------------
-Yes, the interface is named `GuardingDynamicLinker`. It has a sole method with
-this signature:
+Yes, the interface is named `GuardingDynamicLinker`. It has a sole method with this signature:
 ```java
 public GuardedInvocation getGuardedInvocation(LinkerRequest linkerRequest,
     LinkerServices linkerServices);
 ```
-It is invoked for a particular invocation at particular call site. It needs to
-inspect both the call site (mostly for its method name and types) and the
-actual arguments and figure out whether it can produce a MethodHandle as the
-target for the call site. The call site descriptor and the arguments are passed
-in the `LinkerRequest` object. In ordinary circumstances, you'll check something
-along the lines of:
+It is invoked for a particular invocation at particular call site. It needs to inspect both the call site (mostly for its method name and types) and the actual arguments and figure out whether it can produce a MethodHandle as the target for the call site. The call site descriptor and the arguments are passed in the `LinkerRequest` object. In ordinary circumstances, you'll check something along the lines of:
 ```java
 if(arguments.length > 0 && arguments[0] instanceof IMyLanguageObject)
 ```
-If not, return null -- the master linker will then ask the next (if any)
-guarding linker. This is the base requirement for cross-language
-interoperability; you only deal with what you know, and pass on what you don't.
-On the other hand, if you know what to do with the receiver object, then you'll
-produce a method handle for handling the call *and* a guard method handle.
-Actually, the `GuardedInvocation` class above is nothing more than a value
-class, a tuple of two method handles -- one for the invocation, one for the
-guard condition. Since your method handle is only valid under certain
-conditions (i.e. `arguments[0] instanceof IMyLanguageObject`), you will want
-to create a guard expressing this condition. The master linker will pass the
-guard and the invocation to the call site, which will compose them into a new
-method handle according to its inline caching strategy. I.e. the
-`MonomorphicCallSite` will create a `guardWithTest()` of the guard and the
-invocation, with fallback to the master linker's `relink()` method when the
-guard fails. The main takeaway is that you needn't deal with any of that; just
-need to provide the invocation and the guard.
+If not, return null -- the master linker will then ask the next (if any) guarding linker. This is the base requirement for cross-language interoperability; you only deal with what you know, and pass on what you don't. On the other hand, if you know what to do with the receiver object, then you'll produce a method handle for handling the call *and* a guard method handle.
 
-In reality, `GuardedInvocation` can also contain a
-`java.lang.invoke.SwitchPoint`. You can use the switch point in your linker
-implementation if you want the ability to invalidate the guarded invocations
-asynchronously when some external condition changes. You just need to pass the
-switch point in your guarded invocation, and in the chosen event, invalidate it.
-You don't need to worry about invoking `SwitchPoint.guardWithTest()`; again, it
-is the job of the call site implementation to compose your invocation, the
-guard, and the switch point into a composite method handle that behaves
-according to the call site semantics (i.e. the `MonomorphicCallSite` class will
-relink itself on next invocation after you invalidate the currently linked
-method's switch point).
+Actually, the `GuardedInvocation` class above is nothing more than a value class, a triple of two method handles (one for the invocation, one for the guard condition) and a `java.lang.invoke.SwitchPoint`. Since your method handle is only valid under certain conditions (i.e. `arguments[0] instanceof IMyLanguageObject`), you will want to create a guard expressing this condition. The master linker will pass the guard and the invocation to the call site, which will compose them into a new method handle according to its inline caching strategy. I.e. the `MonomorphicCallSite` will create a `guardWithTest()` of the guard and the invocation, with fallback to the master linker's `relink()` method when the guard fails or switch point is invalidated. The main takeaway is that you needn't deal with any of that; just need to provide the invocation and the guard and/or a switch point.
+
+You can use the switch point in your linker implementation if you want the ability to invalidate the guarded invocations asynchronously when some external condition changes. You just need to pass the switch point in your guarded invocation, and in the chosen event, invalidate it. You don't need to worry about invoking `SwitchPoint.guardWithTest()`; it is the job of the call site implementation to compose your invocation, the guard, and the switch point into a composite method handle that behaves according to the call site semantics (i.e. the `MonomorphicCallSite` class will relink itself on next invocation after you invalidate the currently linked method's switch point).
 
 What's LinkerServices?
 ----------------------
