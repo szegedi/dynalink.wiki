@@ -90,7 +90,7 @@ public GuardedInvocation getGuardedInvocation(LinkerRequest linkerRequest,
 ```
 It is invoked for a particular invocation at particular call site. It needs to inspect both the call site (mostly for its method name and types) and the actual arguments and figure out whether it can produce a MethodHandle as the target for the call site. The call site descriptor and the arguments are passed in the `LinkerRequest` object. In ordinary circumstances, you'll check something along the lines of:
 ```java
-if(arguments.length > 0 && arguments[0] instanceof IMyLanguageObject)
+if(arguments.length > 0 && arguments[0] instanceof AwesomeObject)
 ```
 If not, return null -- the master linker will then ask the next (if any) guarding linker. This is the base requirement for cross-language interoperability; you only deal with what you know, and pass on what you don't. On the other hand, if you know what to do with the receiver object, then you'll produce a method handle for handling the call *and* a guard method handle.
 
