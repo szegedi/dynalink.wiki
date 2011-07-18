@@ -64,7 +64,7 @@ You can keep using the `DefaultBootstrapper`, as Dynalink will find your own lin
 ```java
 import org.dynalang.dynalink.*;
 
-public class AwesomeLanguageRuntime {
+public class AwesomeBootstrapper {
     private static final DynamicLinker dynamicLinker;
     static {
         final DynamicLinkerFactory factory = new DynamicLinkerFactory();
@@ -79,7 +79,7 @@ public class AwesomeLanguageRuntime {
         return callSite;
     }
 ```
-The factory is smart enough that even if it discovers the `AwesomeLanguageLinker` class through the JAR service mechanism, it will ignore it if you supplied a pre-created prioritized instance. Now all you have to do is use your `org/awesomelang/AwesomeLanguageRuntime` class name instead of `org/dynalang/dynalink/DefaultBootstrapper` class name when specifying bootstrap method names in call sites (i.e. in the above ASM 4 example).
+The factory is smart enough that even if it discovers the `AwesomeLanguageLinker` class through the JAR service mechanism, it will ignore it if you supplied a pre-created prioritized instance. Now all you have to do is use your `org/awesomelang/AwesomeBootstrapper` class name instead of `org/dynalang/dynalink/DefaultBootstrapper` class name when specifying bootstrap method names in call sites (i.e. in the above ASM 4 example).
 
 Guarding linker?
 ----------------
