@@ -7,17 +7,16 @@ It consists of two different parts:
 
 As an added bonus, it also contains a POJO linker that allows your language to link with plain Java objects. It manages conformance to JavaBeans specification, and provides full support for vararg methods and optimized overloaded method resolution.
 
-Building
-========
-Here's how to build the JAR file:
+Obtaining binaries
+==================
+If you need binaries, you can grab them from the Maven repo. To add it as a dependency of your project from any Maven repo using build tool (Maven, Ivy, SBT, etc.) use the group id `org.dynalang` and artifact id `dynalink`. You can also [browse the repo](http://search.maven.org/#browse%7C-362742625) for latest version.
 
-    ant jar
+Building from source
+====================
 
-Note that this will download a private copy of OpenJDK into the build directory (about 60MB). The build process has been tested to work on Mac OS X. There is experimental build support for Linux. There is currently no build support on Windows.
+You need Maven and Java 7. You need to make sure Maven runs with Java 7 (if not default, make sure your `JAVA_HOME` points to Java 7 installation). Here's how to build the JAR file and run the tests:
 
-Here's how to test the JAR file:
-
-    ant test
+    mvn package
 
 API documentation
 ==================
