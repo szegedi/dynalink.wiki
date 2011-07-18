@@ -68,8 +68,8 @@ public class AwesomeBootstrapper {
     private static final DynamicLinker dynamicLinker;
     static {
         final DynamicLinkerFactory factory = new DynamicLinkerFactory();
-        final GuardingDynamicLinker awesomeLanguageLinker = new AwesomeLanguageLinker();
-        factory.setPrioritizedLinker(awesomeLanguageLinker);
+        final GuardingDynamicLinker awesomeLinker = new AwesomeLinker();
+        factory.setPrioritizedLinker(awesomeLinker);
         dynamicLinker = factory.createLinker();
     }
 
@@ -79,7 +79,7 @@ public class AwesomeBootstrapper {
         return callSite;
     }
 ```
-The factory is smart enough that even if it discovers the `AwesomeLanguageLinker` class through the JAR service mechanism, it will ignore it if you supplied a pre-created prioritized instance. Now all you have to do is use your `org/awesomelang/AwesomeBootstrapper` class name instead of `org/dynalang/dynalink/DefaultBootstrapper` class name when specifying bootstrap method names in call sites (i.e. in the above ASM 4 example).
+The factory is smart enough that even if it discovers the `AwesomeLinker` class through the JAR service mechanism, it will ignore it if you supplied a pre-created prioritized instance. Now all you have to do is use your `org/awesomelang/AwesomeBootstrapper` class name instead of `org/dynalang/dynalink/DefaultBootstrapper` class name when specifying bootstrap method names in call sites (i.e. in the above ASM 4 example).
 
 Guarding linker?
 ----------------
@@ -239,6 +239,17 @@ The operations are:
             INVOKEDYNAMIC "dyn:getLength"(Ljava/lang/Object)I
 
     Returns the length of a container object. Expected to work on Java arrays, collections, and maps, as well as any other languages' container types.
+
+Advanced topic: type-based linkers
+----------------------------------
+You can declare that your linker is the authoritative linker for all objects of a certain type. To do that, you need to implement the `TypeBasedGuardingDynamicLinker` interface that adds another method to the `GuardingDynamicLinker` interface:
+```java
+public class AwesomeLinker implements TypeBasedGuardingDynamicLinker {
+    ...
+    public boolean canLinkType(Class<?> type) {
+        return AwesomeObject.class.isAssignableFrom(type);
+    }
+```
 
 Advanced topic: Language runtime contexts
 -----------------------------------------
