@@ -245,10 +245,16 @@ Advanced topic: type-based linkers
 You can declare that your linker is the authoritative linker for all objects of a certain type. To do that, you need to implement the `TypeBasedGuardingDynamicLinker` interface that adds another method to the `GuardingDynamicLinker` interface:
 ```java
 public class AwesomeLinker implements TypeBasedGuardingDynamicLinker {
-    ...
     public boolean canLinkType(Class<?> type) {
         return AwesomeObject.class.isAssignableFrom(type);
     }
+
+    public GuardedInvocation getGuardedInvocation(LinkRequest linkRequest, LinkerService linkerServices) {
+        // Can assume there's at least one arg, and it's of the required type
+        AwesomeObject target = (AwesomeObject)linkRequest.getArguments()[0];
+        ...
+    }
+}
 ```
 
 Advanced topic: Language runtime contexts
