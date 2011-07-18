@@ -98,6 +98,23 @@ Actually, the `GuardedInvocation` class above is nothing more than a value class
 
 You can use the switch point in your linker implementation if you want the ability to invalidate the guarded invocations asynchronously when some external condition changes. You just need to pass the switch point in your guarded invocation, and in the chosen event, invalidate it. You don't need to worry about invoking `SwitchPoint.guardWithTest()`; it is the job of the call site implementation to compose your invocation, the guard, and the switch point into a composite method handle that behaves according to the call site semantics (i.e. the `MonomorphicCallSite` class will relink itself on next invocation after you invalidate the currently linked method's switch point).
 
+Advanced topic: type-based linkers
+----------------------------------
+You can declare that your linker is the authoritative linker for all objects of a certain type. To do that, you need to implement the `TypeBasedGuardingDynamicLinker` interface that adds another method to the `GuardingDynamicLinker` interface:
+```java
+public class AwesomeLinker implements TypeBasedGuardingDynamicLinker {
+    public boolean canLinkType(Class<?> type) {
+        return AwesomeObject.class.isAssignableFrom(type);
+    }
+
+    public GuardedInvocation getGuardedInvocation(LinkRequest linkRequest, LinkerService linkerServices) {
+        // Can assume there's at least one arg, and it's of the required type
+        AwesomeObject target = (AwesomeObject)linkRequest.getArguments()[0];
+        ...
+    }
+}
+```
+
 What's LinkerServices?
 ----------------------
 It's an interface provided to your linker with some extra methods your linker might need. Currently it provides you with a `asType()` method that looks much like `MethodHandle.asType()`, except it will also inject language specific implicit type conversions when they are available in addition to the JVM specific ones.
@@ -105,6 +122,22 @@ It's an interface provided to your linker with some extra methods your linker mi
 Cool, I want to define my own language type conversions!
 --------------------------------------------------------
 Sure thing. Just have your `GuardingDynamicLinker` also implement the optional `GuardingTypeConverterFactory` interface. The linker framework will pick it up and do the rest of its magic to make sure it ends up in the call path when needed, as optimally as possible.
+
+```java
+public class AwesomeLinker implements TypeBasedGuardingDynamicLinker, GuardingTypeConverterFactory {
+    private static final MethodHandle CONVERT_AWESOME_TO_BOOLEAN = ...;
+    private static final GuardedInvocation GUARDED_CONVERT_AWESOME_TO_BOOLEAN = 
+        new GuardedInvocation(
+            CONVERT_AWESOME_TO_BOOLEAN, 
+            Guards.isInstance(AwesomeObject.class, CONVERT_AWESOME_TO_BOOLEAN.type());
+    public GuardedInvocation convertToType(Class<?> sourceType, Class<?> targetType) {
+        if(AwesomeObject.class.isAssignableFrom(sourceType) && Boolean.class == targetType) {
+            return GUARDED_CONVERT_AWESOME_TO_BOOLEAN;
+        }
+        return null;
+    }
+}
+```
 
 Finally, the Metaobject Protocol
 --------------------------------
@@ -239,23 +272,6 @@ The operations are:
             INVOKEDYNAMIC "dyn:getLength"(Ljava/lang/Object)I
 
     Returns the length of a container object. Expected to work on Java arrays, collections, and maps, as well as any other languages' container types.
-
-Advanced topic: type-based linkers
-----------------------------------
-You can declare that your linker is the authoritative linker for all objects of a certain type. To do that, you need to implement the `TypeBasedGuardingDynamicLinker` interface that adds another method to the `GuardingDynamicLinker` interface:
-```java
-public class AwesomeLinker implements TypeBasedGuardingDynamicLinker {
-    public boolean canLinkType(Class<?> type) {
-        return AwesomeObject.class.isAssignableFrom(type);
-    }
-
-    public GuardedInvocation getGuardedInvocation(LinkRequest linkRequest, LinkerService linkerServices) {
-        // Can assume there's at least one arg, and it's of the required type
-        AwesomeObject target = (AwesomeObject)linkRequest.getArguments()[0];
-        ...
-    }
-}
-```
 
 Advanced topic: Language runtime contexts
 -----------------------------------------
