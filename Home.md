@@ -26,6 +26,7 @@ Comprehensive [API documentation](http://szegedi.github.com/dynalink/javadoc/ind
 Using the library
 =================
 There are two use cases for this library. First use case is when you want to dynamically link your code to other code. You might be writing a scripting shell or some other similar piece of work. The library provides you with a very low-barrier entry point, in the form of the class [org.dynalang.dynalink.DefaultBootstrapper](http://szegedi.github.com/dynalink/javadoc/org/dynalang/dynalink/DefaultBootstrapper.html) and its `bootstrap` method. Let's suppose that you use the ASM 4 library to generate the JVM bytecode of your classes, and you want to emit an invokedynamic call for a property getter "color" that you'd expect to return a string. Here's what you do:
+
 ```java
 mv.visitIndyMethodInsn("dyn:getProp:color", "(Ljava/lang/Object;)Ljava/lang/String;",
     new MethodHandle(MethodHandle.REF_invokeStatic, "org/dynalang/dynalink/support/DefaultBootstrapper",
@@ -34,6 +35,7 @@ mv.visitIndyMethodInsn("dyn:getProp:color", "(Ljava/lang/Object;)Ljava/lang/Stri
     new Object[0]);
 ```
 Of course, if you do emit more than one dynamic call site (i.e. want to retrieve both "color" and "shape" properties dynamically), you might want to refactor the object as:
+
 ```java
 import org.objectweb.asm.MethodHandle;
 import static org.objectweb.asm.Opcodes.MH_INVOKESTATIC;
@@ -46,6 +48,7 @@ private static final Object[] BOOTSTRAP_ARGS = new Object[0];
 mv.visitIndyMethodInsn("dyn:getProp:color", "(Ljava/lang/Object;)Ljava/lang/String;", BOOTSTRAP, BOOTSTRAP_ARGS);
 mv.visitIndyMethodInsn("dyn:getProp:shape", "(Ljava/lang/Object;)Ljava/lang/String;", BOOTSTRAP, BOOTSTRAP_ARGS);
 ```
+
 That's all there is to it! The system will do all the heavy lifting associated with finding and linking the exact code for the property getters based on the type of the argument passed in. Subsequent invocations with the same type will be fast as they'll go to the already linked method, and if the call site encounters a different type of an argument, it will silently repeat the linking process for the new type for you. Your code should equally query the color and the shape of a Ruby, JavaScript, or Python object, or for that matter, any Plain Old Java Object that happens to have a getColor() and getShape() methods.
 
 If you're writing a language runtime
@@ -55,6 +58,7 @@ If you're writing a language runtime that exposes its own special kinds of objec
 To achieve that, you need to go to the [org.dynalang.dynalink.linker](http://szegedi.github.com/dynalink/javadoc/org/dynalang/dynalink/linker/package-summary.html) package, and specifically you need to implement the [GuardingDynamicLinker](http://szegedi.github.com/dynalink/javadoc/org/dynalang/dynalink/linker/GuardingDynamicLinker.html) interface. Additionally, when you package your language runtime in a JAR file, you will need to add the fully qualified class name of your implementation to the file named `META-INF/services/org.dynalang.dynalink.linker.GuardingDynamicLinker` file, as Dynalink uses the JAR service mechanism to discover and automatically load all language-specific linkers in the classpath.
 
 You can keep using the `DefaultBootstrapper`, as Dynalink will find your own linker and load it if it is declared in the JAR file, and link your code with it. However, when you are creating a linker for your own use, you might want to avoid it and explicitly manage your own `DynamicLinker` instance. `DynamicLinker` is an object that ties together all loaded `GuardingDynamicLinker` implementations in the JVM, and is used internally by the `DefaultBootstrapper` to perform linking. You can, however, create your own customized instance too, and make sure to configure it so that your own language linker has the highest priority (is tried first when linking). That can give your code a performance edge. To do that, you will need to have code like this somewhere in your language runtime to provide the `DefaultBootstrapper` replacement functionality:
+
 ```java
 import org.dynalang.dynalink.*;
 
@@ -73,19 +77,24 @@ public class AwesomeBootstrapper {
         return callSite;
     }
 ```
+
 The factory is smart enough that even if it discovers the `AwesomeLinker` class through the JAR service mechanism, it will ignore it if you supplied a pre-created prioritized instance. Now all you have to do is use your `org/awesomelang/AwesomeBootstrapper` class name instead of `org/dynalang/dynalink/DefaultBootstrapper` class name when specifying bootstrap method names in call sites (i.e. in the above ASM 4 example).
 
 Guarding linker?
 ----------------
 Yes, the interface is named `GuardingDynamicLinker`. It has a sole method with this signature:
+
 ```java
 public GuardedInvocation getGuardedInvocation(LinkerRequest linkerRequest,
     LinkerServices linkerServices);
 ```
+
 It is invoked for a particular invocation at particular call site. It needs to inspect both the call site (mostly for its method name and types) and the actual arguments and figure out whether it can produce a MethodHandle as the target for the call site. The call site descriptor and the arguments are passed in the `LinkerRequest` object. In ordinary circumstances, you'll check something along the lines of:
+
 ```java
 if(arguments.length > 0 && arguments[0] instanceof AwesomeObject)
 ```
+
 If not, return null -- the master linker will then ask the next (if any) guarding linker. This is the base requirement for cross-language interoperability; you only deal with what you know, and pass on what you don't. On the other hand, if you know what to do with the receiver object, then you'll produce a method handle for handling the call *and* a guard method handle.
 
 Actually, the `GuardedInvocation` class above is nothing more than a value class, a triple of two method handles (one for the invocation, one for the guard condition) and a `java.lang.invoke.SwitchPoint`. Since your method handle is only valid under certain conditions (i.e. `arguments[0] instanceof AwesomeObject`), you will want to create a guard expressing this condition. The master linker will pass the guard and the invocation to the call site, which will compose them into a new method handle according to its inline caching strategy. I.e. the `MonomorphicCallSite` will create a `guardWithTest()` of the guard and the invocation, with fallback to the master linker's `relink()` method when the guard fails or switch point is invalidated. The main takeaway is that you needn't deal with any of that; just need to provide the invocation and the guard and/or a switch point.
