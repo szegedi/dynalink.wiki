@@ -18,6 +18,11 @@ You need Maven and Java 7. You need to make sure Maven runs with Java 7 (if not 
 
     mvn package
 
+Documented version
+==================
+
+Note: the API and usage documentation below is for the latest released version (0.2). Subsequent in-development changes on master might not yet be reflected.
+
 API documentation
 ==================
 
