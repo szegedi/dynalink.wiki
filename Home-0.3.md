@@ -9,8 +9,8 @@ As an added bonus, it also contains a POJO linker that allows your language to l
 
 Obtaining binaries
 ==================
-If you need binaries, you can grab them from the [Maven repository](http://search.maven.org/#browse%7C-362742625). To add it as a dependency of your project from any Maven repo using build tool (Maven, Ivy, SBT, etc.) use the group id `org.dynalang` and artifact id `dynalink`; check the repository link for the latest available version.
-
+Until this version is officially released, you need to build it from source.
+ 
 Building from source
 ====================
 
