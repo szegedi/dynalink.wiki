@@ -21,22 +21,22 @@ You need Maven and Java 7. You need to make sure Maven runs with Java 7 (if not 
 Documented version
 ==================
 
-Note: the API and usage documentation below is for the latest released version (0.2). Subsequent in-development changes on master might not yet be reflected.
+Note: the API and usage documentation below is for the not-yet released version (0.3). Subsequent in-development changes on master might not yet be reflected.
 
 API documentation
 ==================
 
-Comprehensive [API documentation](http://szegedi.github.com/dynalink/javadoc/index.html) in Javadoc format is available.
+Comprehensive [API documentation](http://szegedi.github.com/dynalink/0.3/javadoc/index.html) in Javadoc format is available.
 
 Using the library
 =================
-There are two use cases for this library. First use case is when you want to dynamically link your code to other code. You might be writing a scripting shell or some other similar piece of work. The library provides you with a very low-barrier entry point, in the form of the class [org.dynalang.dynalink.DefaultBootstrapper](http://szegedi.github.com/dynalink/javadoc/org/dynalang/dynalink/DefaultBootstrapper.html) and its `bootstrap` method. Let's suppose that you use the ASM 4 library to generate the JVM bytecode of your classes, and you want to emit an invokedynamic call for a property getter "color" that you'd expect to return a string. Here's what you do:
+There are two use cases for this library. First use case is when you want to dynamically link your code to other code. You might be writing a scripting shell or some other similar piece of work. The library provides you with a very low-barrier entry point, in the form of the class [org.dynalang.dynalink.DefaultBootstrapper](http://szegedi.github.com/dynalink/0.3/javadoc/org/dynalang/dynalink/DefaultBootstrapper.html) and its `bootstrap` method. Let's suppose that you use the ASM 4 library to generate the JVM bytecode of your classes, and you want to emit an invokedynamic call for a property getter "color" that you'd expect to return a string. Here's what you do:
 
 ```java
 mv.visitIndyMethodInsn("dyn:getProp:color", "(Ljava/lang/Object;)Ljava/lang/String;",
-    new MethodHandle(MethodHandle.REF_invokeStatic, "org/dynalang/dynalink/support/DefaultBootstrapper",
+    new MethodHandle(MethodHandle.REF_invokeStatic, "org/dynalang/dynalink/DefaultBootstrapper",
     "bootstrap", MethodType.methodType(CallSite.class,
-        MethodHandles.Lookup.class, String.class, MethodType.class).toMethodDescriptorString()),
+        MethodHandles.Lookup.class, String.class, MethodType.class, Object[].class).toMethodDescriptorString()),
     new Object[0]);
 ```
 Of course, if you do emit more than one dynamic call site (i.e. want to retrieve both "color" and "shape" properties dynamically), you might want to refactor the object as:
@@ -46,8 +46,8 @@ import org.objectweb.asm.MethodHandle;
 import static org.objectweb.asm.Opcodes.MH_INVOKESTATIC;
 ...
 private static final MethodHandle BOOTSTRAP = new MethodHandle(MH_INVOKESTATIC, 
-    "org/dynalang/dynalink/support/DefaultBootstrapper","bootstrap", MethodType.methodType(CallSite.class,
-        MethodHandles.Lookup.class, String.class, MethodType.class).toMethodDescriptorString());
+    "org/dynalang/dynalink/DefaultBootstrapper","bootstrap", MethodType.methodType(CallSite.class,
+        MethodHandles.Lookup.class, String.class, MethodType.class, Object[].class).toMethodDescriptorString());
 private static final Object[] BOOTSTRAP_ARGS = new Object[0];
 ...
 mv.visitIndyMethodInsn("dyn:getProp:color", "(Ljava/lang/Object;)Ljava/lang/String;", BOOTSTRAP, BOOTSTRAP_ARGS);
@@ -60,12 +60,13 @@ If you're writing a language runtime
 ------------------------------------
 If you're writing a language runtime that exposes its own special kinds of objects, you will still want to generate all your call sites as above. However, in addition to being able to link dynamically to code in any language, you will also want the ability for any call sites to link to your own code. In simple terms, you want other users of Dynalink to be able to query your objects for their color and shape...
 
-To achieve that, you need to go to the [org.dynalang.dynalink.linker](http://szegedi.github.com/dynalink/javadoc/org/dynalang/dynalink/linker/package-summary.html) package, and specifically you need to implement the [GuardingDynamicLinker](http://szegedi.github.com/dynalink/javadoc/org/dynalang/dynalink/linker/GuardingDynamicLinker.html) interface. Additionally, when you package your language runtime in a JAR file, you will need to add the fully qualified class name of your implementation to the file named `META-INF/services/org.dynalang.dynalink.linker.GuardingDynamicLinker` file, as Dynalink uses the JAR service mechanism to discover and automatically load all language-specific linkers in the classpath.
+To achieve that, you need to go to the [org.dynalang.dynalink.linker](http://szegedi.github.com/dynalink/0.3/javadoc/org/dynalang/dynalink/linker/package-summary.html) package, and specifically you need to implement the [GuardingDynamicLinker](http://szegedi.github.com/dynalink/0.3/javadoc/org/dynalang/dynalink/linker/GuardingDynamicLinker.html) interface. Additionally, when you package your language runtime in a JAR file, you will need to add the fully qualified class name of your implementation to the file named `META-INF/services/org.dynalang.dynalink.linker.GuardingDynamicLinker` file, as Dynalink uses the JAR service mechanism to discover and automatically load all language-specific linkers in the classpath.
 
 You can keep using the `DefaultBootstrapper`, as Dynalink will find your own linker and load it if it is declared in the JAR file, and link your code with it. However, when you are creating a linker for your own use, you might want to avoid it and explicitly manage your own `DynamicLinker` instance. `DynamicLinker` is an object that ties together all loaded `GuardingDynamicLinker` implementations in the JVM, and is used internally by the `DefaultBootstrapper` to perform linking. You can, however, create your own customized instance too, and make sure to configure it so that your own language linker has the highest priority (is tried first when linking). That can give your code a performance edge. To do that, you will need to have code like this somewhere in your language runtime to provide the `DefaultBootstrapper` replacement functionality:
 
 ```java
 import org.dynalang.dynalink.*;
+import org.dynalang.dynalink.linker.*;
 
 public class AwesomeBootstrapper {
     private static final DynamicLinker dynamicLinker;
@@ -77,7 +78,7 @@ public class AwesomeBootstrapper {
     }
 
     public static CallSite bootstrap(MethodHandles.Lookup caller, String name, MethodType type) {
-        final MonomorphicCallSite callSite = new MonomorphicCallSite(caller, name, type);
+        final MonomorphicCallSite callSite = new MonomorphicCallSite(CallSiteDescriptor.create(caller, name, type));
         dynamicLinker.link(callSite);
         return callSite;
     }
@@ -116,12 +117,16 @@ public class AwesomeLinker implements TypeBasedGuardingDynamicLinker {
     }
 
     public GuardedInvocation getGuardedInvocation(LinkRequest linkRequest, LinkerService linkerServices) {
-        // Can assume there's at least one arg, and it's of the required type
-        AwesomeObject target = (AwesomeObject)linkRequest.getArguments()[0];
+        final Object object = linkRequest.getArguments()[0];
+        if(!(object instanceof AwesomeObject)) {
+            return null;
+        }
+        AwesomeObject target = (AwesomeObject)object;
         ...
     }
 }
 ```
+Note that you still need to check whether you received a correct kind of object in your `getGuardedInvocation` method. The `canLinkType` can be used by the bacground framework as a dispatch optimization, but it is not guaranteed it will be.
 
 What's LinkerServices?
 ----------------------
@@ -280,6 +285,44 @@ The operations are:
             INVOKEDYNAMIC "dyn:getLength"(Ljava/lang/Object)I
 
     Returns the length of a container object. Expected to work on Java arrays, collections, and maps, as well as any other languages' container types.
+
+7. Create new instance
+
+    Template: `"dyn:new"(any-arguments)Ljava/lang/Object;`
+
+    Example:
+    * Source code:
+
+            new Something(any-arguments)
+
+    * Bytecode:
+
+            ALOAD 2 # assume 'Something' is in 2nd slot
+            ... various LOADs for other arguments...
+            INVOKEDYNAMIC "dyn:new"(any-arguments)Ljava/lang/Object;
+
+    Constructs a new object. The first argument is an object that can construct new objects.
+
+8. Call a method on an object
+
+    Template: `"dyn:callPropWithThis:${name}"(any-arguments)any-return-type`
+
+    Example:
+    * Source code:
+
+            a.foo(args)
+
+    * Bytecode:
+
+            ALOAD 2 # assume 'a' is in 2nd slot
+            ... various LOADs for other arguments...
+            INVOKEDYNAMIC "dyn:callPropWithThis:foo"(any-arguments)any-return-type;
+
+    Invokes a method on an object. The first argument is the object on which the method is invoked.
+
+POJO Linker
+-----------
+The library ships with a linker for POJOs. Normally, when no other linker in the system can link an object, it is given to the POJO linker. The usual method invocation and property getters/setters work on any Java object as you would expect them to. Fields can be accessed as properties unless there are explicit getter or setter methods for a property of the same name as the field. Additionally, `dyn:getElem`, `dyn:setElem`, and `dyn:getLength` operations work on Java arrays and `java.util` lists and maps (`dyn:getLength` works on any collection). `java.lang.Class` objects respond to `dyn:new` as you would expect them to. Additionally, `java.lang.Class` objects have a virtual property named `statics` that provides you with access to static fields and methods on that class. Static methods conforming to property getter and setter signatures are also exposed as properties on the `statics` objects and will hide static fields of the same name. Currently, only public fields and methods are accessible through the POJO linker. The library provides full transparent overloaded method resolution on property setters, methods, and constructors.
 
 Advanced topic: Language runtime contexts
 -----------------------------------------
