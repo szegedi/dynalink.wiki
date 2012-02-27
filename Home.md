@@ -281,6 +281,27 @@ The operations are:
 
     Returns the length of a container object. Expected to work on Java arrays, collections, and maps, as well as any other languages' container types.
 
+7. Call a method on an object
+
+    Template: `"dyn:callPropWithThis:${name}"(any-arguments)any-return-type`
+
+    Example:
+    * Source code:
+
+            a.foo(args)
+
+    * Bytecode:
+
+            ALOAD 2 # assume 'a' is in 2nd slot
+            ... various LOADs for other arguments...
+            INVOKEDYNAMIC "dyn:callPropWithThis:foo"(any-arguments)any-return-type;
+
+    Invokes a method on an object. The first argument is the object on which the method is invoked.
+
+POJO Linker
+-----------
+The library ships with a linker for POJOs. Normally, when no other linker in the system can link an object, it is given to the POJO linker. The usual method invocation and property getters/setters work on any Java object as you would expect them to. Fields can currently not be accessed. Additionally, `dyn:getElem`, `dyn:setElem`, and `dyn:getLength` operations work on Java arrays and `java.util` lists and maps (`dyn:getLength` works on any collection). Currently, only public fields and methods are accessible through the POJO linker. The library provides full transparent overloaded method resolution on property setters and methods it exposes.
+
 Advanced topic: Language runtime contexts
 -----------------------------------------
 Some language runtimes pass "context" on stack. That is, each call site they emit will have one or more additional arguments that represent language runtime specific state at the point of invocation. This is normally thread-specific state that is accessible through a thread local too, but is more optimal when passed on stack. If you have such a language runtime, you should add the context arguments at the end of the argument list, and you should also make sure to invoke the `setNativeContextArgCount` method on the `DynamicLinkerFactory` to make it aware that the last few arguments in your call sites are runtime context.
