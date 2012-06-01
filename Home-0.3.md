@@ -154,6 +154,14 @@ public class AwesomeLinker implements TypeBasedGuardingDynamicLinker, GuardingTy
 }
 ```
 
+Also, if you define your own type conversions, you'll almost certainly want to also implement the `ConversionComparator` interface. While Dynalink is great at finding the best applicable method among overloaded methods when linking to POJOs, if you provide your own language-specific conversions, then it sometimes might be able to apply your language's values to several types that are unrelated in Java. In that case, you need to help it by resolving the relative priority of possible type conversions. As a practical example, consider JavaScript. Say that you can pass a function in place of a single-method interface. Let's assume we're trying to pass a Runnable to a Thread constructor:
+```javascript
+new Thread(function() {
+  print("Look Ma, I'm running asynchronously!")
+})
+```
+If your JavaScript runtime provides conversion from any value to String (as it should, all JavaScript objects are convertible to strings) and also from any function to any single-method interface, your poor runtime will get confused because now the above function object can be applied to both `new Thread(String name)` and `new Thread(Runnable target)`. You'll need to have your linker also implement `ConversionComparator` to resolve this conflict, obviously favoring functions being converted into single-method interfaces instead of to strings.
+
 Finally, the Metaobject Protocol
 --------------------------------
 Finally, what kind of invocations to provide? What method names and signatures to expect and react to? Also, what method names and signatures to emit in your own `invokedynamic` instructions? For purposes of interoperability, we'll reserve the method namespace `dyn` for the commonly-understood MOP, meaning every method name will start with `dyn:`. Also note that when we use the `INVOKEDYNAMIC` instruction, for sake of brevity we omit the business of specifying a bootstrap method that we already explained how to do previously.
