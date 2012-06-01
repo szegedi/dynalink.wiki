@@ -158,9 +158,9 @@ Also, if you define your own type conversions, you'll almost certainly want to a
 ```javascript
 new Thread(function() {
   print("Look Ma, I'm running asynchronously!")
-})
+}).start()
 ```
-If your JavaScript runtime provides conversion from any value to String (as it should, all JavaScript objects are convertible to strings) and also from any function to any single-method interface, your poor runtime will get confused because now the above function object can be applied to both `new Thread(String name)` and `new Thread(Runnable target)`. You'll need to have your linker also implement `ConversionComparator` to resolve this conflict, obviously favoring functions being converted into single-method interfaces instead of to strings.
+If your JavaScript runtime provides conversion from any value to String (as it should, all JavaScript objects are convertible to strings) and also from any function to any single-method interface, the poor POJO linker will get confused because now the above function object can be applied to both `new Thread(String name)` and `new Thread(Runnable target)`. You'll need to have your linker also implement `ConversionComparator` to resolve this conflict, obviously telling the POJO linker to favor functions being converted into single-method interfaces instead of to strings.
 
 Finally, the Metaobject Protocol
 --------------------------------
