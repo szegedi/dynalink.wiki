@@ -1,0 +1,286 @@
+API documentation
+==================
+
+Comprehensive [API documentation](http://szegedi.github.com/dynalink/0.2/javadoc/index.html) in Javadoc format is available.
+
+Using the library
+=================
+There are two use cases for this library. First use case is when you want to dynamically link your code to other code. You might be writing a scripting shell or some other similar piece of work. The library provides you with a very low-barrier entry point, in the form of the class [org.dynalang.dynalink.DefaultBootstrapper](http://szegedi.github.com/dynalink/0.2/javadoc/org/dynalang/dynalink/DefaultBootstrapper.html) and its `bootstrap` method. Let's suppose that you use the ASM 4 library to generate the JVM bytecode of your classes, and you want to emit an invokedynamic call for a property getter "color" that you'd expect to return a string. Here's what you do:
+
+```java
+mv.visitIndyMethodInsn("dyn:getProp:color", "(Ljava/lang/Object;)Ljava/lang/String;",
+    new MethodHandle(MethodHandle.REF_invokeStatic, "org/dynalang/dynalink/support/DefaultBootstrapper",
+    "bootstrap", MethodType.methodType(CallSite.class,
+        MethodHandles.Lookup.class, String.class, MethodType.class).toMethodDescriptorString()),
+    new Object[0]);
+```
+Of course, if you do emit more than one dynamic call site (i.e. want to retrieve both "color" and "shape" properties dynamically), you might want to refactor the object as:
+
+```java
+import org.objectweb.asm.MethodHandle;
+import static org.objectweb.asm.Opcodes.MH_INVOKESTATIC;
+...
+private static final MethodHandle BOOTSTRAP = new MethodHandle(MH_INVOKESTATIC, 
+    "org/dynalang/dynalink/support/DefaultBootstrapper","bootstrap", MethodType.methodType(CallSite.class,
+        MethodHandles.Lookup.class, String.class, MethodType.class).toMethodDescriptorString());
+private static final Object[] BOOTSTRAP_ARGS = new Object[0];
+...
+mv.visitIndyMethodInsn("dyn:getProp:color", "(Ljava/lang/Object;)Ljava/lang/String;", BOOTSTRAP, BOOTSTRAP_ARGS);
+mv.visitIndyMethodInsn("dyn:getProp:shape", "(Ljava/lang/Object;)Ljava/lang/String;", BOOTSTRAP, BOOTSTRAP_ARGS);
+```
+
+That's all there is to it! The system will do all the heavy lifting associated with finding and linking the exact code for the property getters based on the type of the argument passed in. Subsequent invocations with the same type will be fast as they'll go to the already linked method, and if the call site encounters a different type of an argument, it will silently repeat the linking process for the new type for you. Your code should equally query the color and the shape of a Ruby, JavaScript, or Python object, or for that matter, any Plain Old Java Object that happens to have a getColor() and getShape() methods.
+
+If you're writing a language runtime
+------------------------------------
+If you're writing a language runtime that exposes its own special kinds of objects, you will still want to generate all your call sites as above. However, in addition to being able to link dynamically to code in any language, you will also want the ability for any call sites to link to your own code. In simple terms, you want other users of Dynalink to be able to query your objects for their color and shape...
+
+To achieve that, you need to go to the [org.dynalang.dynalink.linker](http://szegedi.github.com/dynalink/0.2/javadoc/org/dynalang/dynalink/linker/package-summary.html) package, and specifically you need to implement the [GuardingDynamicLinker](http://szegedi.github.com/dynalink/0.2/javadoc/org/dynalang/dynalink/linker/GuardingDynamicLinker.html) interface. Additionally, when you package your language runtime in a JAR file, you will need to add the fully qualified class name of your implementation to the file named `META-INF/services/org.dynalang.dynalink.linker.GuardingDynamicLinker` file, as Dynalink uses the JAR service mechanism to discover and automatically load all language-specific linkers in the classpath.
+
+You can keep using the `DefaultBootstrapper`, as Dynalink will find your own linker and load it if it is declared in the JAR file, and link your code with it. However, when you are creating a linker for your own use, you might want to avoid it and explicitly manage your own `DynamicLinker` instance. `DynamicLinker` is an object that ties together all loaded `GuardingDynamicLinker` implementations in the JVM, and is used internally by the `DefaultBootstrapper` to perform linking. You can, however, create your own customized instance too, and make sure to configure it so that your own language linker has the highest priority (is tried first when linking). That can give your code a performance edge. To do that, you will need to have code like this somewhere in your language runtime to provide the `DefaultBootstrapper` replacement functionality:
+
+```java
+import org.dynalang.dynalink.*;
+
+public class AwesomeBootstrapper {
+    private static final DynamicLinker dynamicLinker;
+    static {
+        final DynamicLinkerFactory factory = new DynamicLinkerFactory();
+        final GuardingDynamicLinker awesomeLinker = new AwesomeLinker();
+        factory.setPrioritizedLinker(awesomeLinker);
+        dynamicLinker = factory.createLinker();
+    }
+
+    public static CallSite bootstrap(MethodHandles.Lookup caller, String name, MethodType type) {
+        final MonomorphicCallSite callSite = new MonomorphicCallSite(caller, name, type);
+        dynamicLinker.link(callSite);
+        return callSite;
+    }
+```
+
+The factory is smart enough that even if it discovers the `AwesomeLinker` class through the JAR service mechanism, it will ignore it if you supplied a pre-created prioritized instance. Now all you have to do is use your `org/awesomelang/AwesomeBootstrapper` class name instead of `org/dynalang/dynalink/DefaultBootstrapper` class name when specifying bootstrap method names in call sites (i.e. in the above ASM 4 example).
+
+Guarding linker?
+----------------
+Yes, the interface is named `GuardingDynamicLinker`. It has a sole method with this signature:
+
+```java
+public GuardedInvocation getGuardedInvocation(LinkerRequest linkerRequest,
+    LinkerServices linkerServices);
+```
+
+It is invoked for a particular invocation at particular call site. It needs to inspect both the call site (mostly for its method name and types) and the actual arguments and figure out whether it can produce a MethodHandle as the target for the call site. The call site descriptor and the arguments are passed in the `LinkerRequest` object. In ordinary circumstances, you'll check something along the lines of:
+
+```java
+if(arguments.length > 0 && arguments[0] instanceof AwesomeObject)
+```
+
+If not, return null -- the master linker will then ask the next (if any) guarding linker. This is the base requirement for cross-language interoperability; you only deal with what you know, and pass on what you don't. On the other hand, if you know what to do with the receiver object, then you'll produce a method handle for handling the call *and* a guard method handle.
+
+Actually, the `GuardedInvocation` class above is nothing more than a value class, a triple of two method handles (one for the invocation, one for the guard condition) and a `java.lang.invoke.SwitchPoint`. Since your method handle is only valid under certain conditions (i.e. `arguments[0] instanceof AwesomeObject`), you will want to create a guard expressing this condition. The master linker will pass the guard and the invocation to the call site, which will compose them into a new method handle according to its inline caching strategy. I.e. the `MonomorphicCallSite` will create a `guardWithTest()` of the guard and the invocation, with fallback to the master linker's `relink()` method when the guard fails or switch point is invalidated. The main takeaway is that you needn't deal with any of that; just need to provide the invocation and the guard and/or a switch point.
+
+You can use the switch point in your linker implementation if you want the ability to invalidate the guarded invocations asynchronously when some external condition changes. You just need to pass the switch point in your guarded invocation, and in the chosen event, invalidate it. You don't need to worry about invoking `SwitchPoint.guardWithTest()`; it is the job of the call site implementation to compose your invocation, the guard, and the switch point into a composite method handle that behaves according to the call site semantics (i.e. the `MonomorphicCallSite` class will relink itself on next invocation after you invalidate the currently linked method's switch point).
+
+Advanced topic: type-based linkers
+----------------------------------
+You can declare that your linker is the authoritative linker for all objects of a certain type. To do that, you need to implement the `TypeBasedGuardingDynamicLinker` interface that adds another method to the `GuardingDynamicLinker` interface:
+```java
+public class AwesomeLinker implements TypeBasedGuardingDynamicLinker {
+    public boolean canLinkType(Class<?> type) {
+        return AwesomeObject.class.isAssignableFrom(type);
+    }
+
+    public GuardedInvocation getGuardedInvocation(LinkRequest linkRequest, LinkerService linkerServices) {
+        // Can assume there's at least one arg, and it's of the required type
+        AwesomeObject target = (AwesomeObject)linkRequest.getArguments()[0];
+        ...
+    }
+}
+```
+
+What's LinkerServices?
+----------------------
+It's an interface provided to your linker with some extra methods your linker might need. Currently it provides you with a `asType()` method that looks much like `MethodHandle.asType()`, except it will also inject language specific implicit type conversions when they are available in addition to the JVM specific ones.
+
+Cool, I want to define my own language type conversions!
+--------------------------------------------------------
+Sure thing. Just have your `GuardingDynamicLinker` also implement the optional `GuardingTypeConverterFactory` interface. The linker framework will pick it up and do the rest of its magic to make sure it ends up in the call path when needed, as optimally as possible.
+
+```java
+public class AwesomeLinker implements TypeBasedGuardingDynamicLinker, GuardingTypeConverterFactory {
+    private static final MethodHandle CONVERT_AWESOME_TO_BOOLEAN = ...;
+    private static final GuardedInvocation GUARDED_CONVERT_AWESOME_TO_BOOLEAN = 
+        new GuardedInvocation(
+            CONVERT_AWESOME_TO_BOOLEAN, 
+            Guards.isInstance(AwesomeObject.class, CONVERT_AWESOME_TO_BOOLEAN.type());
+    public GuardedInvocation convertToType(Class<?> sourceType, Class<?> targetType) {
+        if(AwesomeObject.class.isAssignableFrom(sourceType) && Boolean.class == targetType) {
+            return GUARDED_CONVERT_AWESOME_TO_BOOLEAN;
+        }
+        return null;
+    }
+}
+```
+
+Finally, the Metaobject Protocol
+--------------------------------
+Finally, what kind of invocations to provide? What method names and signatures to expect and react to? Also, what method names and signatures to emit in your own `invokedynamic` instructions? For purposes of interoperability, we'll reserve the method namespace `dyn` for the commonly-understood MOP, meaning every method name will start with `dyn:`. Also note that when we use the `INVOKEDYNAMIC` instruction, for sake of brevity we omit the business of specifying a bootstrap method that we already explained how to do previously.
+
+The operations are:
+
+1. Get property of an object with a constant name
+
+    Template: `"dyn:getProp:${name}"(any-object-type)any-type`
+
+    Example:
+    * Source code:
+
+            obj.temperature
+
+    * Bytecode:
+
+            ALOAD 2 # assume obj is in 2nd local variable
+            INVOKEDYNAMIC "dyn:getProp:temperature"(Ljava/lang/Object;)Ljava/lang/Number;
+
+    Your `GuardingDynamicLinker` should recognize `dyn:getprop:name` as a property getter for a fixed name. `MethodHandles.convertArguments()` or even `MethodHandles.filterArguments()` for custom value conversions might of course be necessary both for receiver and return value.
+
+2. Set property of an object with a constant name
+
+    Template: `"dyn:setProp:${name}"(any-object-type,any-type)V`
+
+    Example:
+    * Source code:
+
+            obj.temperature = 1;
+
+    * Bytecode:
+
+            ALOAD 2
+            ICONST_1
+            INVOKEDYNAMIC "dyn:setProp:temperature"(Ljava/lang/Object;I)V;
+
+    Your `GuardingDynamicLinker` should recognize `dyn:setprop:name` as a property setter for a fixed name. `MethodHandles.convertArguments()` or even `MethodHandles.filterArguments()` for custom value conversions might of course be necessary both for receiver and return value.
+
+3. Get property of an object with a non-constant identifier
+
+    Template: `"dyn:getProp"(any-object-type,any-type)any-type`
+
+    Example:
+    * Source code:
+
+            var a = "temperature"; obj[a]
+
+    * Bytecode:
+
+            ALOAD 2 # assume 'obj' is in 2nd slot
+            ALOAD 3 # assume 'a' is in 3rd slot
+            INVOKEDYNAMIC "dyn:getProp"(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Number;
+
+    Your `GuardingDynamicLinker` should recognize `dyn:getprop` as a property getter for a name that can change between invocations, and which is passed in the arguments to the method handle. You probably shouldn't return a method handle that is fixed for the current value of the identifier (albeit you could if you also build the assumption into the guard). The
+ expectation is that this will result in too frequent relinking, so you'd rather return a method handle that uses the value of the name. `MethodHandle.asType()` or even `MethodHandles.filterArguments()` for custom value conversions might of course be necessary. Note how the identifier argument can be of any type and is not restricted to a `java.lang.String`. The reasoning behind this is that not every language can prove the value will be a string at invocation time, and the language semantics can actually allow for, say, numeric IDs. Consider this in JavaScript:
+
+        function x(d) {
+            var arrayAndDict = ["arrayElement"];
+            arrayAndDict.customProperty = "namedProperty";
+            return arrayAndDict[d ? 0 : "customProperty"];
+        }
+
+    `x(true)` returns `"arrayElement"`, `x(false)` returns `"namedProperty"`. At the point of invocation, the type of the property identifier is not known in advance.
+
+4. Set property of an object with a non-constant identifier
+
+    Template: `"dyn:setProp"(any-object-type,any-type,any-type)V`
+
+    Example:
+    * Source code:
+
+            var a = "temperature"; obj[a] = 1
+
+    * Bytecode:
+
+            ALOAD 2 # assume 'obj' is in 2nd slot
+            ALOAD 3 # assume 'a' is in 3rd slot
+            ICONST_1
+            INVOKEDYNAMIC "dyn:setProp"(Ljava/lang/Object;Ljava/lang/Object;I)V
+
+    Your `GuardingDynamicLinker` should recognize `dyn:setprop` as a property setter for a name that can change between invocations. `MethodHandle.asType()` or even `MethodHandles.filterArguments()` for custom value conversions might of course be necessary. Concerns about binding the method handle to the identifier expressed in point 3 fully apply, as well as the reasoning behind allowing any type for the identifier.
+
+5. Get element of a container object
+
+    Template: `"dyn:getElem"(any-object-type,any-type)any-type`
+
+    Example:
+    * Source code:
+
+            var a = "temperature"; obj[a]
+
+    * Bytecode:
+
+             ALOAD 2 # assume 'obj' is in 2nd slot
+             ALOAD 3 # assume 'a' is in 3rd slot
+             INVOKEDYNAMIC "dyn:getElem"(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Number;
+
+    Very similar to 3, except it can be used by languages that distinguish between namespaces of properties and keyspaces of container objects (arrays, lists, maps). All considerations in 3 apply. Additionally, if your language makes no distinction between the two, your `GuardingDynamicLinker` should respond to `dyn:getElem` identically as it would to `dyn:getProp`.
+
+6. Set element of a container object
+
+    Template: `"dyn:setElem"(any-object-type,any-type,any-type)V`
+
+    Example:
+    * Source code:
+
+            var a = "temperature"; obj[a] = 1
+
+    * Bytecode:
+
+            ALOAD 2 # assume 'obj' is in 2nd slot
+            ALOAD 3 # assume 'a' is in 3rd slot
+            ICONST_1
+            INVOKEDYNAMIC "dyn:setElem"(Ljava/lang/Object;Ljava/lang/Object;I)V
+
+    Very similar to 4, except it can be used by languages that distinguish between namespaces of properties and keyspaces of container objects (arrays, lists, maps). All considerations in 3 and 4 apply. Additionally, if your language makes no distinction between the two namespaces, your `GuardingDynamicLinker` should respond to `dyn:setElem` identically as it would to `dyn:setProp`.
+
+6. Get length of a container object
+
+    Template: `"dyn:getLength"(any-object-type)I`
+
+    Example:
+    * Source code:
+
+            a.length
+
+    * Bytecode:
+
+            ALOAD 2 # assume 'a' is in 2nd slot
+            INVOKEDYNAMIC "dyn:getLength"(Ljava/lang/Object)I
+
+    Returns the length of a container object. Expected to work on Java arrays, collections, and maps, as well as any other languages' container types.
+
+7. Call a method on an object
+
+    Template: `"dyn:callPropWithThis:${name}"(any-arguments)any-return-type`
+
+    Example:
+    * Source code:
+
+            a.foo(args)
+
+    * Bytecode:
+
+            ALOAD 2 # assume 'a' is in 2nd slot
+            ... various LOADs for other arguments...
+            INVOKEDYNAMIC "dyn:callPropWithThis:foo"(any-arguments)any-return-type;
+
+    Invokes a method on an object. The first argument is the object on which the method is invoked.
+
+POJO Linker
+-----------
+The library ships with a linker for POJOs. Normally, when no other linker in the system can link an object, it is given to the POJO linker. The usual method invocation and property getters/setters work on any Java object as you would expect them to. Fields can currently not be accessed. Additionally, `dyn:getElem`, `dyn:setElem`, and `dyn:getLength` operations work on Java arrays and `java.util` lists and maps (`dyn:getLength` works on any collection). Currently, only public fields and methods are accessible through the POJO linker. The library provides full transparent overloaded method resolution on property setters and methods it exposes.
+
+Advanced topic: Language runtime contexts
+-----------------------------------------
+Some language runtimes pass "context" on stack. That is, each call site they emit will have one or more additional arguments that represent language runtime specific state at the point of invocation. This is normally thread-specific state that is accessible through a thread local too, but is more optimal when passed on stack. If you have such a language runtime, you should add the context arguments at the end of the argument list, and you should also make sure to invoke the `setNativeContextArgCount` method on the `DynamicLinkerFactory` to make it aware that the last few arguments in your call sites are runtime context.
+
+In your `GuardingDynamicLinker` implementations, you should prepare for encountering both expected and unexpected context arguments in the link requests. If your runtime has a runtime context in the call sites, check for it, and link accordingly when you see it. If your linker is asked to link against a call site that does not expose your expected context (or your linker does not expect any runtime contexts at all), invoke `LinkRequest.withoutRuntimeContext()` to obtain a request with all runtime context arguments stripped and link against that. The `DynamicLinker` implementation is smart enough to notice that your linker returned a guarded invocation for a context-stripped link request, and will successfully link it into the call site by dropping the context arguments.
+
+Also prepare for a situation when your linker is invoked for linking a call site that is not emitted by your own language runtime, and does not have the context arguments in the link request. You will have to make sure that your objects' methods are correctly invokable even in absence of the context -- they should be able to reacquire the context from a thread local when needed.
