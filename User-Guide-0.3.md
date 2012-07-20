@@ -341,12 +341,12 @@ We specifically want to draw your attention to the `Guards` class that helps you
 Another useful class is `TypeUtilities` which contains type conversion rules from Java Language Specification  and similar goodies.
 
 Yet another useful class is `Lookup`, which is a wrapper around `MethodHandles` lookup, and provides convenient methods such as `findOwnStaticMethod`. Typically, when classes need a method handle to some own static method, you need to write this:
-```
+```java
 MethodHandles.Lookup lookup = MethodHandles.lookup();
 MethodHandle handle = lookup.findStatic(lookup.lookupClass(), "add", MethodType.methodType(int.class, int.class, int.class);
 ```
 Compare it with:
-```
-MethodHandle handle = Lookup.findOwnStatic(MethodHandles.lookup(), add, int.class, int.class, int.class)
+```java
+MethodHandle handle = Lookup.findOwnStatic(MethodHandles.lookup(), "add", int.class, int.class, int.class)
 ```
 Admittedly, not much of a big deal, but still much less line noise; you don't need to spell out either `lookup.lookupClass` or `MethodType.methodType`.
