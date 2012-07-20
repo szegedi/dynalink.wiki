@@ -85,6 +85,10 @@ You can use the switch point in your linker implementation if you want the abili
 
 As for the `MonomorphicCallSite`: it's a call site that has a monomorphic inline cache, meaning it'll always just keep the last linked method until it's invalidated, and then relink. It's the simplest linking strategy possible, but it's not always the fastest in the long run. The library also comes with another implementation, `ChainedCallSite` which maintains a cascading list of several method handles to try, and usually results in better performance, but YMMV.
 
+Call site descriptors
+---------------------
+The library uses the concept of a "call site descriptor" throughout. All call site implementations have them, and the linkers will expect them. A call site descriptor is an immutable value representing the name of the method invoked, the signature at the call site, and the lookup that was used. It's basically a value tying together all the values passed to a bootstrap method. `CallSiteDescriptor` is an interface, and there is a [CallSiteDescriptorFactory](http://szegedi.github.com/dynalink/0.3/javadoc/org/dynalang/dynalink/support/CallSiteDescriptorFactory.html) that creates default implementations. It canonicalizes instances, so all call sites that express the "get the property color using public lookup with signature Object(Object)" operation will receive the same descriptor. It is recommended that you use this factory, _unless_ the call sites in the bytecode emitted by your language runtime have additional bootstrap arguments in them. If they do, you'll need to create your own call site descriptor implementations to store these additional arguments in them. 
+
 Advanced topic: type-based linkers
 ----------------------------------
 You can declare that your linker is the authoritative linker for all objects of a certain type. To do that, you need to implement the `TypeBasedGuardingDynamicLinker` interface that adds another method to the `GuardingDynamicLinker` interface:
@@ -336,11 +340,11 @@ Odds and ends
 -------------
 The library contains a small amount of utilities in the `org.dynalang.dynalink.support` package that it itself uses, and you might find them helpful. 
 
-We specifically want to draw your attention to the `Guards` class that helps you create typical guards. It's conscious of class loader visibility issues and will make sure that when needed, things are only cached using weak references. 
+We specifically want to draw your attention to the [Guards](http://szegedi.github.com/dynalink/0.3/javadoc/org/dynalang/dynalink/support/Guards.html) class that helps you create typical guards. It's conscious of class loader visibility issues and will make sure that when needed, things are only cached using weak references. 
 
-Another useful class is `TypeUtilities` which contains type conversion rules from Java Language Specification  and similar goodies.
+Another useful class is [TypeUtilities](http://szegedi.github.com/dynalink/0.3/javadoc/org/dynalang/dynalink/support/TypeUtilities.html) which contains type conversion rules from Java Language Specification  and similar goodies.
 
-Yet another useful class is `Lookup`, which is a wrapper around `MethodHandles` lookup, and provides convenient methods such as `findOwnStaticMethod`. Typically, when classes need a method handle to some own static method, you need to write this:
+Yet another useful class is [Lookup](http://szegedi.github.com/dynalink/0.3/javadoc/org/dynalang/dynalink/support/Lookup.html), which is a wrapper around `MethodHandles.Lookup`, and provides convenient methods such as `findOwnStaticMethod`. Typically, when classes need a method handle to some own static method, you need to write this:
 ```java
 MethodHandles.Lookup lookup = MethodHandles.lookup();
 MethodHandle handle = lookup.findStatic(lookup.lookupClass(), "add", MethodType.methodType(int.class, int.class, int.class);
