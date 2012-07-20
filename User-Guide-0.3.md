@@ -316,6 +316,14 @@ Additionally, `java.lang.Class` objects have a virtual property named `static` t
 
 As a convenience, `StaticClass` instances for array classes also support construction (even though these classes don't actually have constructors in JVM as their instances are created using the `NEWARRAY`/`ANEWARRAY`/`MULTIANEWARRAY` bytecode instructions instead of other objects' `NEW`) -- they expose a constructor that takes a single argument and creates an array of the expected type.
 
+Manual overload selection
+-------------------------
+Dynalink strives to always be able to pick out the best overloaded method for the given arguments; a failure to unambiguously pick one when a human could is considered a bug (we don't know of any such case). However, sometimes, for performance reasons, a developer might want to pick out an overload themselves. In these cases, it is possible to address a Java method with specific signature, by appending the exact formal types of parameters in the method name. For example, if you know that you'll definitely be invoking `System.out.println` with a `String` argument, you can use
+```
+  dyn:callPropWithThis:println(String)
+```
+You can separate multiple argument types with commas, and use both primitive type names (`int`, `long`, etc.) and fully qualified class names; as a special case, you can use all `java.lang.*` classes without fully qualifying them, hence `String` is recognized as `java.lang.String`.
+
 Advanced topic: Language runtime contexts
 -----------------------------------------
 Some language runtimes pass "context" on stack. That is, each call site they emit will have one or more additional arguments that represent language runtime specific state at the point of invocation. This is normally thread-specific state that is accessible through a thread local too, but is more optimal when passed on stack. If you have such a language runtime, you should add the context arguments at the start of the argument list, after _this_ but before any other arguments, and you should also make sure to invoke the `setNativeContextArgCount` method on the `DynamicLinkerFactory` to make it aware that the first few arguments in your call sites are runtime context.
@@ -323,3 +331,22 @@ Some language runtimes pass "context" on stack. That is, each call site they emi
 In your `GuardingDynamicLinker` implementations, you should prepare for encountering both expected and unexpected context arguments in the link requests. If your runtime has a runtime context in the call sites, check for it, and link accordingly when you see it. It is best to pass a single runtime context argument, and make its type be a class not used for anything else, so its presence is easy to identify. If your linker is asked to link against a call site that does not expose your expected context (or your linker does not expect any runtime contexts at all), invoke `LinkRequest.withoutRuntimeContext()` to obtain a request with all runtime context arguments stripped and link against that. The `DynamicLinker` implementation is smart enough to notice that your linker returned a guarded invocation for a context-stripped link request, and will successfully link it into the call site by dropping the context arguments.
 
 Also prepare for a situation when your linker is invoked for linking a call site that is not emitted by your own language runtime, and does not have the context arguments in the link request. You will have to make sure that your objects' methods are correctly invokable even in absence of the context -- they should be able to reacquire the context from a thread local when needed.
+
+Odds and ends
+-------------
+The library contains a small amount of utilities in the `org.dynalang.dynalink.support` package that it itself uses, and you might find them helpful. 
+
+We specifically want to draw your attention to the `Guards` class that helps you create typical guards. It's conscious of class loader visibility issues and will make sure that when needed, things are only cached using weak references. 
+
+Another useful class is `TypeUtilities` which contains type conversion rules from Java Language Specification  and similar goodies.
+
+Yet another useful class is `Lookup`, which is a wrapper around `MethodHandles` lookup, and provides convenient methods such as `findOwnStaticMethod`. Typically, when classes need a method handle to some own static method, you need to write this:
+```
+MethodHandles.Lookup lookup = MethodHandles.lookup();
+MethodHandle handle = lookup.findStatic(lookup.lookupClass(), "add", MethodType.methodType(int.class, int.class, int.class);
+```
+Compare it with:
+```
+MethodHandle handle = Lookup.findOwnStatic(MethodHandles.lookup(), add, int.class, int.class, int.class)
+```
+Admittedly, not much of a big deal, but still much less line noise; you don't need to spell out either `lookup.lookupClass` or `MethodType.methodType`.
