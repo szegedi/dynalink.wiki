@@ -1,28 +1,3 @@
-This is an implementation of invokedynamic-based multi-language linking and metaobject protocol framework. Such framework allows JVM classes emitted by one language runtime to invoke methods, read and write properties, and so forth, on objects from a different language runtime, within a single JVM instance. As a special case, it can be conveniently used to manipulate POJOs from non-Java language runtimes running on the JVM.
-
-It consists of two different parts:
-
-* a linker composition framework that allows invokedynamic linkers for multiple languages to be discovered in classpath, loaded, and composed into a single "master" linker, and
-* a set of method naming and argument passing conventions, used through invokedynamic that make up the commonly understood metaobject protocol.
-
-As an added bonus, it also contains a POJO linker that allows your language to link with plain Java objects. It manages conformance to JavaBeans specification, and provides full support for vararg methods and optimized overloaded method resolution.
-
-Obtaining binaries
-==================
-Until this version is officially released, you need to build it from source.
- 
-Building from source
-====================
-
-You need Maven and Java 7. You need to make sure Maven runs with Java 7 (if not default, make sure your `JAVA_HOME` points to Java 7 installation). Here's how to build the JAR file and run the tests:
-
-    mvn package
-
-Documented version
-==================
-
-Note: the API and usage documentation below is for the not-yet released version (0.3). Subsequent in-development changes on master might not yet be reflected.
-
 API documentation
 ==================
 
@@ -80,9 +55,8 @@ public class AwesomeBootstrapper {
     }
 
     public static CallSite bootstrap(MethodHandles.Lookup caller, String name, MethodType type) {
-        final MonomorphicCallSite callSite = new MonomorphicCallSite(CallSiteDescriptor.create(caller, name, type));
-        dynamicLinker.link(callSite);
-        return callSite;
+        return dynamicLinker.link(
+            new MonomorphicCallSite(CallSiteDescriptorFactory.create(caller, name, type));
     }
 ```
 
@@ -109,6 +83,8 @@ Actually, the `GuardedInvocation` class above is nothing more than a value class
 
 You can use the switch point in your linker implementation if you want the ability to invalidate the guarded invocations asynchronously when some external condition changes. You just need to pass the switch point in your guarded invocation, and in the chosen event, invalidate it. You don't need to worry about invoking `SwitchPoint.guardWithTest()`; it is the job of the call site implementation to compose your invocation, the guard, and the switch point into a composite method handle that behaves according to the call site semantics (i.e. the `MonomorphicCallSite` class will relink itself on next invocation after you invalidate the currently linked method's switch point).
 
+As for the `MonomorphicCallSite`: it's a call site that has a monomorphic inline cache, meaning it'll always just keep the last linked method until it's invalidated, and then relink. It's the simplest linking strategy possible, but it's not always the fastest in the long run. The library also comes with another implementation, `ChainedCallSite` which maintains a cascading list of several method handles to try, and usually results in better performance, but YMMV.
+
 Advanced topic: type-based linkers
 ----------------------------------
 You can declare that your linker is the authoritative linker for all objects of a certain type. To do that, you need to implement the `TypeBasedGuardingDynamicLinker` interface that adds another method to the `GuardingDynamicLinker` interface:
@@ -132,7 +108,7 @@ Note that you still need to check whether you received a correct kind of object 
 
 What's LinkerServices?
 ----------------------
-It's an interface provided to your linker with some extra methods your linker might need. Currently it provides you with a `asType()` method that looks much like `MethodHandle.asType()`, except it will also inject language specific implicit type conversions when they are available in addition to the JVM specific ones.
+It's an interface provided to your linker with some extra methods your linker might need. Currently it provides you with a `asType()` method that looks much like `MethodHandle.asType()`, except it will also inject language specific implicit type conversions when they are available in addition to the JVM specific ones. It also provides a `getTypeConverter()` method -- more about that too in a bit.
 
 Cool, I want to define my own language type conversions!
 --------------------------------------------------------
@@ -336,7 +312,9 @@ The library ships with a linker for POJOs. Normally, when no other linker in the
 
 Class and statics linking in POJO linker
 ----------------------------------------
-Additionally, `java.lang.Class` objects have a virtual property named `static` that provides you with access to static fields and methods on that class. Static methods conforming to property getter and setter signatures are also exposed as properties on the `static` objects and will hide static fields of the same name. Currently, only public static fields and methods are accessible through the POJO linker. The library provides full transparent overloaded method resolution on property setters, methods, and constructors. You can manually access the objects exposing the static facet of classes using `org.dynalang.dynalink.beans.StaticClass.forName(Class)`. Note that construction of instances is also a static concern of a class, and as such the POJO linker won't link a `dyn:new` request on `java.lang.Class` instances, it will instead link a `dyn:new` request on `StaticClass` instances. Think of the distinction as follows: the Java language expression `java.lang.Integer` maps to a `StaticClass` instance and will expose the constructors, the `MIN_VALUE`, `MAX_VALUE`, `TYPE` fields, the `highestOneBit` method and so on, as well as respond to `dyn:new` as `new java.lang.Integer(1)` in Java would. On the other hand, `java.lang.Integer.class` returns the `java.lang.Class` object, which is practically just a POJO, part of JVM's exposure of runtime type information, a.k.a. reflection. It does not represent the static facet of the class, and we don't want to mix the two.
+Additionally, `java.lang.Class` objects have a virtual property named `static` that provides you with access to static fields and methods on that class. Static methods conforming to property getter and setter signatures are also exposed as properties on the `static` objects and will hide static fields of the same name. This so-called "static facet" (hey, we can only use the word "interface" for so many things) of classes is internally represented by instances of class `org.dynalang.dynalink.beans.StaticClass`. Currently, only public static fields and methods are accessible through the POJO linker. The library provides full transparent overloaded method resolution on property setters, methods, and constructors. You can manually access the objects exposing the static facet of classes using `org.dynalang.dynalink.beans.StaticClass.forName(Class)`. Note that construction of instances is also a static concern of a class, and as such the POJO linker won't link a `dyn:new` request on `java.lang.Class` instances, it will instead link a `dyn:new` request on `StaticClass` instances. Think of the distinction as follows: the Java language expression `java.lang.Integer` maps to a `StaticClass` instance and will expose the constructors, the `MIN_VALUE`, `MAX_VALUE`, `TYPE` fields, the `highestOneBit` method and so on, as well as respond to `dyn:new` as `new java.lang.Integer(1)` in Java would. On the other hand, `java.lang.Integer.class` returns the `java.lang.Class` object, which is practically just a POJO, part of JVM's exposure of runtime type information, a.k.a. reflection. It does not represent the static facet of the class, and we don't want to mix the two.
+
+As a convenience, `StaticClass` instances for array classes also support construction (even though these classes don't actually have constructors in JVM as their instances are created using the `NEWARRAY`/`ANEWARRAY`/`MULTIANEWARRAY` bytecode instructions instead of other objects' `NEW`) -- they expose a constructor that takes a single argument and creates an array of the expected type.
 
 Advanced topic: Language runtime contexts
 -----------------------------------------
