@@ -25,7 +25,7 @@
 
 ## Improvements and fixes
 
-* Significantly improved overloaded method resolution compared to 0.2.
+* Significantly improved overloaded method resolution compared to 0.2. We no longer know of any case where it wouldn't work as expected out of the box.
 * Use of foldArguments(exactInvoker()) for relinking invocation eliminates Dynalink stack frames from the relinking operations.
 * CallSiteDescriptor is now an interface; we provide a factory that canonicalizes instances and varies between optimal implementations for different needs.
 * POJO linker reuses most guard method handles; much less method handles are generated.
