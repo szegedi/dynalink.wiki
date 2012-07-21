@@ -3,25 +3,25 @@
 ## Major new features
 
 * New "dyn:new" operation for creation of instances.
-* java.lang.Class objects accessed through POJO linker have a synthetic property named "static" which exposes an object representing the static facet of the class; that is, a request for "dyn:getProp:static" on a Class will return it.
+* java.lang.Class objects accessed through BeansLinker have a synthetic property named "static" which exposes an object representing the static facet of the class; that is, a request for "dyn:getProp:static" on a Class will return it.
 * Static facet of the class exposes all public constructors (it answers with constructors to "dyn:new"), static methods, static fields and static property getters/setters for the class. Classes of arrays also have a constructor that takes a single int as the length of the array. Full overload resolution and vararg handling applies to statics too.
 * New call site class, ChainedCallSite can remember several already linked methods and build guardWithTest() chains from them. Usually performs better than MonomorphicCallSite.
 * ConversionComparator interface that can be implemented by language runtimes for defining priorities between language-specific type conversions.
-* POJO linker recognizes method names with explicit type signatures in them, i.e. "dyn:callPropWithThis:println(String)" and uses them to explicitly select an overload with that exact signature. Not usually needed for correctness as automatic overload resolution typically always works, but can improve performance.
+* BeansLinker recognizes method names with explicit type signatures in them, i.e. "dyn:callPropWithThis:println(String)" and uses them to explicitly select an overload with that exact signature. Not usually needed for correctness as automatic overload resolution typically always works, but can improve performance.
 * DynamicLinker.getTypeConverter(sourceType, targetType) can be used to retrieve a type converter method handle outside of the linking context (if the language runtime needs to explicitly invoke them from some other code).
 * Swanky new website at http://szegedi.github.com/dynalink
 
 ## Minor new features
 
+* Array objects now expose a synthetic "length" property when accessed through BeansLinker.
 * DynamicLinkerFactory.setSyncOnRelink() method.
 * GuardedInvocation.compose() convenience methods.
 * GuardedInvocation.hasBeenInvalidated() method.
 * GuardedInvocation.asType(), .filterArguments() and .dropArguments() convenience methods that operate both on the invocation and the guard.
 * Guards.isNull() method.
-* LinkRequest.getReceiver() for returning the 0th argument of the link request. Saves whole lot of argument array cloning.
-* Lookup.findOwnStatic() method.
+* LinkRequest.getReceiver() for returning the 0th argument of the link request. Saves whole lot of argument array cloning in code that only inspects the 0th argument.
+* Lookup.findOwnStatic() method for easy creation of method handles to a class' own static methods.
 * TypeUtilities.getPrimitiveTypeByName() and .getPrimitiveType() methods.
-* Array objects now expose a synthetic "length" property.
 
 ## Improvements and fixes
 
