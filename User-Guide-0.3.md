@@ -1,8 +1,10 @@
 API documentation
 ==================
-
 Comprehensive [API documentation](http://szegedi.github.com/dynalink/0.3/javadoc/index.html) in Javadoc format is available.
 
+What's new
+==========
+If you used the version 0.2 of the library, see [[What's new in 0.3]].
 Using the library
 =================
 There are two use cases for this library. First use case is when you want to dynamically link your code to other code. You might be writing a scripting shell or some other similar piece of work. The library provides you with a very low-barrier entry point, in the form of the class [org.dynalang.dynalink.DefaultBootstrapper](http://szegedi.github.com/dynalink/0.3/javadoc/org/dynalang/dynalink/DefaultBootstrapper.html) and its `publicBootstrap` method. Let's suppose that you use the ASM 4 library to generate the JVM bytecode of your classes, and you want to emit an invokedynamic call for a property getter "color" that you'd expect to return a string. Here's what you do:
