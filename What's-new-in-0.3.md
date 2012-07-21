@@ -2,12 +2,12 @@
 
 ## Major new features
 
-* java.lang.Class objects have a synthetic property named "static" which exposes the static facet of the class; that is, a request for "dyn:getProp:static" on a Class will return it.
 * New "dyn:new" operation for creation of instances.
-* Static facet of the class exposes all public constructors (answer to "dyn:new"), static methods, static fields and static property getters/setters for the class. Classes of arrays also have a constructor that takes a single int as the length of the array. Full overload resolution and vararg handling applies to statics too.
+* java.lang.Class objects accessed through POJO linker have a synthetic property named "static" which exposes an object representing the static facet of the class; that is, a request for "dyn:getProp:static" on a Class will return it.
+* Static facet of the class exposes all public constructors (it answers with constructors to "dyn:new"), static methods, static fields and static property getters/setters for the class. Classes of arrays also have a constructor that takes a single int as the length of the array. Full overload resolution and vararg handling applies to statics too.
 * New call site class, ChainedCallSite can remember several already linked methods and build guardWithTest() chains from them. Usually performs better than MonomorphicCallSite.
-* ConversionComparator interface for defining priorities between possible language-specific type conversions. 
-* POJO linker recognizes method names with explicit type signatures in them, i.e. "dyn:callPropWithThis:println(String)" and uses them to explicitly select an overload with that exact signature.
+* ConversionComparator interface that can be implemented by language runtimes for defining priorities between language-specific type conversions.
+* POJO linker recognizes method names with explicit type signatures in them, i.e. "dyn:callPropWithThis:println(String)" and uses them to explicitly select an overload with that exact signature. Not usually needed for correctness as automatic overload resolution typically always works, but can improve performance.
 * DynamicLinker.getTypeConverter(sourceType, targetType) can be used to retrieve a type converter method handle outside of the linking context (if the language runtime needs to explicitly invoke them from some other code).
 * Swanky new website at http://szegedi.github.com/dynalink
 
