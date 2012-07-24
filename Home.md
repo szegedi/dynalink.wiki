@@ -23,3 +23,5 @@ You need Maven and Java 7. You need to make sure Maven runs with Java 7 (if not 
 Version-specific documentation
 ==============================
 The current stable version is 0.3; check out [[User Guide 0.3]]
+
+The current under-development version is 0.4; check out [[What's New in 0.4]]; the document is updated as the changes are made.
