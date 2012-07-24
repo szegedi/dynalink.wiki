@@ -11,6 +11,8 @@ Obtaining binaries
 ==================
 If you need binaries, you can grab them from the [Maven repository](http://search.maven.org/#browse%7C-362742625). To add it as a dependency of your project from any Maven repo using build tool (Maven, Ivy, SBT, etc.) use the group id `org.dynalang` and artifact id `dynalink`; check the repository link for the latest available version.
 
+Snapshots of the version under development are available in the [Snapshot repository](https://oss.sonatype.org/content/repositories/snapshots/org/dynalang/dynalink).
+
 Building from source
 ====================
 
