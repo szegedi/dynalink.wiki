@@ -114,3 +114,9 @@ Werner
 
 ---
 It is supposed to work with any type -- Attila.
+
+---
+I'll be honest: Even with it's grievous faults (generics), I like Java's type system the way it is. I'm willing to be convinced otherwise though, but let me explain my fears... Take a look at the problems with PHP: It tried to be everything to everybody, and in the end, isn't really good at anything. Java is already a large mix of styles, and the introduction of Lambdas in Java8 will add 'more ways to do things'. Wouldn't dynamic just through more gas on a smoldering pile? Consistency and simplicity are key when working on non-trivial sized projects... What do you guys think?
+
+-Jonathan
+
