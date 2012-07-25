@@ -103,3 +103,11 @@ You might not have been aware of it, but this wiki is publicly editable, so as l
 
 ---
 *Comments go here*
+
+Does
+```java
+int age = (int)obj.age;
+```
+also work with custom types or standard Java types, like Date or Money? (upcoming JSRs;-)
+Thanks,
+Werner
