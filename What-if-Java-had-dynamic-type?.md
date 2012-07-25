@@ -111,5 +111,6 @@ int age = (int)obj.age;
 also work with custom types or standard Java types, like Date or Money? (upcoming JSRs;-)
 Thanks,
 Werner
+
 ---
 It is supposed to work with any type -- Attila.
