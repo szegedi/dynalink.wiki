@@ -76,3 +76,8 @@ So I'm really an watching enthusiast in this space, so take anything I say with 
 "Who are you trying to solve the problem for?"
 
 If the goal is to enable the existing 'major' JVM languages to interoperate easily (JRuby, Scala, Clojure, Groovy, Jython, Java + Rhino/Nashorn) then a less flexible design that reduces the burden for each of those languages might be the right choice.  If the goal is to have most of the ~200 languages be able to use this then... -- [_karianna_]
+
+---
+One of the things that I was also reminiscing yesterday was that similar to my proposed "BeansLinker.getDynamicMethod" API, I might start exposing other goodies from the BeansLinker to be usable in a context other than immediately linking into an invokedynamic call site. A first step in such a direction is already there in 0.3 `DynamicLinker.getTypeConverter(Class fromType, Class toType)` which allows the user of the library to retrieve a method handle for performing language-specific type conversions. This used to be concealed in the innards of the linker, basically only allowing these converters to be used whenever a method handle had to be `asType`'d into a differently shaped signature. Turns out, there are other legitimate uses for it (to name just one: converting an array of values from some language into a Java array independently of linking). So, other such things could be exposed too. 
+
+It's interesting you're saying that a less flexible design might be okay for existing major languages. I'd think that these, since they specifically already exist, would actually prefer to be able to do their things their own way, and that newly emerging languages would be more willing to just readily to conform to a ready made functionality.
