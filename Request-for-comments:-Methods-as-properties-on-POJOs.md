@@ -70,3 +70,9 @@ You might not have been aware of it, but this wiki is publicly editable, so as l
 
 ---
 *Comments go here*
+
+So I'm really an watching enthusiast in this space, so take anything I say with a grain of salt. At OSCON 2011 a bunch of us (Martin O, Ola, Charlie N, Ben Evans, Stuart Sierra etc) sat around a table (I was the scribe ;p) and theorised about a series of implementations like this. It quickly became apparent that the wide range of languages that it could support meant that the most flexible solution would be one that allowed each language designer (from Ioke/Seph --> Gosu) to have most control. So in my mind something like the "Don't expose them in the MOP, expose them in the Dynalink API" option could work well there.  However, here's a key question:
+
+"Who are you trying to solve the problem for?"
+
+If the goal is to enable the existing 'major' JVM languages to interoperate easily (JRuby, Scala, Clojure, Groovy, Java + Rhino/Nashorn) then a less flexible design that reduces the burden for each of those languages might be the right choice.  If the goal is to have most of the ~200 languages be able to use this then... - karianna
