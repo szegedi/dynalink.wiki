@@ -11,7 +11,7 @@ Function.call(println, out, 42)
 So far, so good. Where the question comes in: how should these instances be accessed? The possibilities are varied, and actually take us into land of API and MOP design decisions far outreaching this original question. It should be a fun ride, bear with me.
 
 # Expose them as properties on POJOs
-One somewhat obvious approach (one used by the example above) is to expose them as POJO properties. Therefore, "dyn:getProp:println" executed on an instance of "java.io.PrintStream" will return an overloaded dynamic method, that if subsequently used as the receiver of the "dyn:call" operation, can be invoked.
+One somewhat obvious approach (one used by the example above) is to simply expose them as POJO properties, no fuss. Therefore, "dyn:getProp:println" executed on an instance of "java.io.PrintStream" will return an overloaded dynamic method, that if subsequently used as the receiver of the "dyn:call" operation, can be invoked.
 
 While very appealing on the surface, the approach has the small issue of namespace confusion. Consider this Java class:
 ```java
