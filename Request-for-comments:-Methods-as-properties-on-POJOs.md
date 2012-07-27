@@ -1,5 +1,3 @@
-This is a proposal that asks for feedback.
-
 I'm adding a new metaobject protocol operation, "dyn:call" that can be used to directly call an object that is, well, callable. One obvious target for this operation are the (currently package-protected) [DynamicMethod](https://github.com/szegedi/dynalink/blob/master/src/main/java/org/dynalang/dynalink/beans/DynamicMethod.java) objects that the BeansLinker internally uses to represent Java methods, both instance and static ones. The advantage of going through the MOP for "dyn:call" instead of just calling raw method handles is that DynamicMethod has two subclasses: [SimpleDynamicMethod](https://github.com/szegedi/dynalink/blob/master/src/main/java/org/dynalang/dynalink/beans/SimpleDynamicMethod.java) that wraps a single method handle of a non-overloaded method, and provides type conversion and vararg handling for it, and [OverloadedDynamicMethod](https://github.com/szegedi/dynalink/blob/master/src/main/java/org/dynalang/dynalink/beans/OverloadedDynamicMethod.java) that wraps a set of overloaded methods, and provides overload resolution, plus the type conversion and vararg handling that the simple variant does. By being able to apply the "dyn:call" operation to these objects, you  retain all this helpful functionality after you somehow obtained a DynamicMethod object by name.
 
 This would allow operations like this in a hypothetical JavaScript implementation that knows to compile "Function.call" down to "dyn:call":
@@ -57,5 +55,10 @@ var getSignatureInstance = Java.type("java.security.Signature").methods.getInsta
 ```
 While this exposes them through the MOP (you'd basically do a "dyn:getProp:methods" on an object, then "dyn:getProp:println" on that (Dynalink-internal) object. The advantage of this is that they get readily exposed through the MOP, and your language doesn't need to do anything to access them. The drawback is that it is a bit more verbose, and still allows for a name clash, most notably with "java.lang.Class.getMethods()" method, as the value of "dyn:getProp:methods" executed on a Class object becomes ambiguous.
 
+# Feedback
 Tell me what you think.
 
+You might not have been aware of it, but this wiki is publicly editable, so as long as you're a GitHub user, you can add your comments into this page, in the venerable style of programming discussion pages on the first ever wiki, the C2 WikiWikiWeb. Feel free to go below the horizontal rule at the bottom of this paragraph, all the way past the last comment, add another horizontal rule, and leave your comment. I will preserve those comments without changes as long as they're on topic and the tone is professional. You can add comments in the main text itself too, but I will periodically perform some gardening on those and am not promising anything with regard to those - they might get incorporated, or they might fall victim to landscaping. I encourage you to sign your edits/comments like this -- [_Attila_](https://github.com/szegedi). (Yes, I know the autorship can be traced back through the page edit history. It's just nice to have it spelled out on the page itself.)
+
+---
+*Comments go here*
