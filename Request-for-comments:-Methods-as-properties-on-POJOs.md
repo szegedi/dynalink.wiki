@@ -75,4 +75,4 @@ So I'm really an watching enthusiast in this space, so take anything I say with 
 
 "Who are you trying to solve the problem for?"
 
-If the goal is to enable the existing 'major' JVM languages to interoperate easily (JRuby, Scala, Clojure, Groovy, Java + Rhino/Nashorn) then a less flexible design that reduces the burden for each of those languages might be the right choice.  If the goal is to have most of the ~200 languages be able to use this then... - karianna
+If the goal is to enable the existing 'major' JVM languages to interoperate easily (JRuby, Scala, Clojure, Groovy, Java + Rhino/Nashorn) then a less flexible design that reduces the burden for each of those languages might be the right choice.  If the goal is to have most of the ~200 languages be able to use this then... -- [_karianna_]
