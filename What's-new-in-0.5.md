@@ -23,3 +23,4 @@
 * There is now more information in Dynalink's JAR file manifest, and a JAR index is also produced.
 * Fixed a bug with exposing boolean static properties defined with an `isXxx()` static getter method.
 * Fixed a bug that failed to convert the guard when the invocation was already of correct method type in `GuardedInvocation.asType(MethodType)`.
+* Fixed a bug that made it impossible to introspect classes that subclassed a non-public class but inherited its implementation of a public method declared in an interface. The bug only manifested itself for classes compiled with fairly old versions of javac, though.
