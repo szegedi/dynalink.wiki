@@ -57,7 +57,7 @@ is compiled to:
 ```
 ALOAD 1
 ILOAD 2
-INVOKEDYNAMIC "dyn:callMethod":void(Object, int)
+INVOKEDYNAMIC "dyn:callMethod:doSomething":void(Object, int)
 ```
 that is, the type of the int argument is preserved even if it's being used as an argument in the dynamic invocation.
 
