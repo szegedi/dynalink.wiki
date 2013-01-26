@@ -10,7 +10,7 @@ obj.invokeSomething();
 would cause "invokeSomething" to be dynamically linked. If it followed the current Dynalink metaobject protocol, it'd end up being compiled to something like:
 ```
 ALOAD 1
-INVOKEDYNAMIC "dyn:callPropWithThis:invokeSomething":void(Object)
+INVOKEDYNAMIC "dyn:callMethod:invokeSomething":void(Object)
 ```
  However, for this to work, the class needs to have access to an actual _dynamic linker_ object. In a Java language that supports dynamic linking, a dynamic linker must be an entity provided by the platform, with a significance similar that of the class loader itself. It has to be present in order for a class to be fully linked. It becomes a critical piece of platform infrastructure. A Java class compiled from a source that uses the dynamic type will need to designate a bootstrap method for linking all its dynamic call sites that delegates to the dynamic linker for that class. 
 
@@ -57,7 +57,7 @@ is compiled to:
 ```
 ALOAD 1
 ILOAD 2
-INVOKEDYNAMIC "dyn:callPropWithThis":void(Object, int)
+INVOKEDYNAMIC "dyn:callMethod":void(Object, int)
 ```
 that is, the type of the int argument is preserved even if it's being used as an argument in the dynamic invocation.
 
@@ -119,4 +119,3 @@ It is supposed to work with any type -- Attila.
 I'll be honest: Even with it's grievous faults (generics), I like Java's type system the way it is. I'm willing to be convinced otherwise though, but let me explain my fears... Take a look at the problems with PHP: It tried to be everything to everybody, and in the end, isn't really good at anything. Java is already a large mix of styles, and the introduction of Lambdas in Java8 will add 'more ways to do things'. Wouldn't dynamic just throw more gas on a smoldering pile? Consistency and simplicity are key when working on non-trivial sized projects... What do you guys think?
 
 -Jonathan
-
