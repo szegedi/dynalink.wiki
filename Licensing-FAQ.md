@@ -1,11 +1,19 @@
-h1. How is Dynalink licensed
+This page answers questions with regard to Dynalink licensing.
 
-Dynalink is Open Source software that is dually licensed under both Apache 2.0 and 3-clause BSD license. Anybody using the library can do so under either one of these two licenses at their own discretion. When you choose one of these two licenses, only the chosen one applies to you, the other one does not.
+# How is Dynalink licensed?
 
-h1. Which license is preferred?
+Dynalink is Open Source software that is dually licensed under both Apache 2.0 and 3-clause BSD license. Anybody wishing to use the library can do so under either one of these two licenses at their own discretion. 
 
-If you can, you should use Dynalink under the Apache 2.0 license, as it contains additional explicit grants with regard to patent licenses that should give any licensee extra peace of mind when compared to the BSD license.
+When you choose one of these two licenses, only the chosen one applies to you, the other one does not.
 
-h1. If Apache is preferred, why is there BSD license as well?
+# Which license is preferred?
 
-In short, because I wanted to allow it to be incorporated into OpenJDK. OpenJDK is GPLv2 licensed, and Apache 2.0 license is not compatible with GPLv2 (specifically because of Apache license's patent provisions). If you need to integrate Dynalink into other work licensed under GPLv2, choose the BSD license. In most other cases (including integrating into GPLv3 licensed work, as Apache 2.0 is compatible with GPLv3), choose the Apache license.
+If you can, you should use Dynalink under the Apache 2.0 license, as it contains some patent termination and indemnification provisions that should give any licensee extra peace of mind compared to the BSD license which lacks them.
+
+# If Apache is preferred, why is there BSD license as well?
+
+In short, because I wanted to allow it to be incorporated into OpenJDK. OpenJDK is GPLv2 licensed, and Apache 2.0 license is not compatible with GPLv2 (specifically because of Apache license's patent provisions). The rule is therefore:
+* If you need to integrate Dynalink into other work licensed under GPLv2, choose the BSD license.
+* In most other cases (including integrating into GPLv3 licensed work, as Apache 2.0 is compatible with GPLv3), choose the Apache license.
+
+This advice does not replace the need for you to do the research and understand whether either of these two licenses is compatible with the license for your work.
