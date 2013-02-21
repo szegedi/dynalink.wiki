@@ -6,13 +6,13 @@ If you used the version 0.4 of the library, see [[What's new in 0.5]].
 
 # When to use this library?
 There are several use cases for this library:
-* To dynamically invoke other code from your code, either
-  * from Java, using a purely library approach, or
+* To dynamically perform operations on objects without knowing their static types, either
+  * from Java, creating MethodHandle objects that you invoke to perform the operations, or
   * from bytecode you generate, in case you're writing your own language runtime that emits bytecode.
-* To let code for your own custom language runtime on the JVM be invoked in such a dynamic manner.
+* If you write a library or language runtime with its own object model, to let your objects be targets of such dynamic operations, regardless of who the callers are or if they know nothing about your model.
 
-# Dynamically invoking other code from Java
-Dynamically invoking other code means getting and setting properties and invoking methods on objects without needing to know their type at compile time. 
+# Performing dynamic operations on objects from Java
+Performing dynamic operations on objects means getting/setting properties, invoking methods, and so on on objects without having to know their type at compile time.
 
 Let's illustrate the easiest usage with an example; setting and getting properties of objects from Java dynamically. For this, we'll first define two very simple classes:
 ```java
