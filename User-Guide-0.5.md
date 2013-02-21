@@ -39,7 +39,7 @@ public static void setAllColorToBlue(Object[] coloredObjects) {
     }
 }
 ```
-Well, that's not terribly nice, is it? How does that change when you use Dynalink?
+Well, that's not terribly nice, is it? You need to have a cascade of if-else statements for every type you might encounter, and therefore explicit knowledge in your code of all possible static types for the objects. How does that change when you use Dynalink?
 
 With Dynalink, `DefaultBootstrapper` is giving you `java.lang.invoke.CallSite` objects that can intuitively handle any kind of object you throw at them:
 ```java
