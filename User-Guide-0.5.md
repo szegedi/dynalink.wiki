@@ -424,6 +424,8 @@ Additionally, `java.lang.Class` objects have a virtual property named `static` t
 
 As a convenience, `StaticClass` instances for array classes also support construction (even though these classes don't actually have constructors in JVM as their instances are created using the `NEWARRAY`/`ANEWARRAY`/`MULTIANEWARRAY` bytecode instructions instead of other objects' `NEW`) -- they expose a constructor that takes a single argument and creates an array of the expected type.
 
+As a further convenience, `StaticClass` instances expose inner classes as properties. If you have a static class for, say, `java.util.Map` interface, then doing a `dyn:getProp:Entry` will return the static class for `java.util.Map$Entry` interface. Both static inner classes and non-static inner classes are exposed in suc a manner. The only thing you have to pay attention to is that if you want to create an instance of a non-static inner class using `dyn:new`, you will need to pass an instance of the outer class explicitly as the first parameter to `dyn:new`.
+
 Manual overload selection
 -------------------------
 Dynalink strives to always be able to pick out the best overloaded method for the given arguments; a failure to unambiguously pick one when a human could is considered a bug (we don't know of any such case). However, sometimes, for performance reasons, a developer might want to pick out an overload themselves. In these cases, it is possible to address a Java method with specific signature, by appending the exact formal types of parameters in the method name. For example, if you know that you'll definitely be invoking `System.out.println` with a `String` argument, you can use
