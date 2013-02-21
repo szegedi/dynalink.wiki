@@ -1,16 +1,98 @@
-API documentation
-==================
+# API documentation
 Comprehensive [API documentation](http://szegedi.github.com/dynalink/0.5/javadoc/index.html) in Javadoc format is available.
 
-What's new
-==========
+# What's new
 If you used the version 0.4 of the library, see [[What's new in 0.5]].
 
-Using the library
-=================
-There are two use cases for this library. First use case is when you want to dynamically link your code to other code. You might be writing a scripting shell or some other similar piece of work. The library provides you with a very low-barrier entry point, in the form of the class [org.dynalang.dynalink.DefaultBootstrapper](http://szegedi.github.com/dynalink/0.5/javadoc/org/dynalang/dynalink/DefaultBootstrapper.html) and its `publicBootstrap` method. Let's suppose that you use the ASM 4 library to generate the JVM bytecode of your classes, and you want to emit an invokedynamic call for a property getter "color" that you'd expect to return a string. Here's what you do when generating code with ASM:
+# When to use this library?
+There are several use cases for this library:
+* To dynamically invoke other code from your code, either
+  * from Java, using a purely library approach, or
+  * from bytecode you generate, in case you're writing your own language runtime that emits bytecode.
+* To let code for your own custom language runtime on the JVM be invoked in such a dynamic manner.
+
+# Dynamically invoking other code from Java
+Dynamically invoking other code means getting and setting properties and invoking methods on objects without needing to know their type at compile time. The library provides you with a very low-barrier entry point, in the form of the class [org.dynalang.dynalink.DefaultBootstrapper](http://szegedi.github.com/dynalink/0.5/javadoc/org/dynalang/dynalink/DefaultBootstrapper.html) and its `publicBootstrap` method. 
+
+Let's illustrate the easiest usage with an example; setting and getting properties from Java using the default bootstrapper. For this, we'll first define two very simple classes:
+```java
+public class ColoredByField {
+    public String color;
+}
+```
+```java
+public class ColoredByProperty {
+    private String color;
+    public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
+}
+```
+You'll notice that one class exposes a public field, while the other hides the field and exposes a getter and a setter instead. Due to static typing rules in Java, you couldn't be setting and getting the color property of these objects in a unified manner even though intuitively you understand what does such property setting and getting mean. Let's presume you have an array of these objects and want to set all their colors to blue. In Java, you'd have to do something like this:
+```java
+public static void setAllColorToBlue(Object[] coloredObjects) {
+    for(Object o: coloredObjects) {
+        if(o instanceof ColoredByField) {
+            ((ColoredByField)o).color = "blue";
+        } else if(o instanceof ColoredByProperty) {
+            ((ColoredByProperty)o).setColor("blue");
+        }
+    }
+}
+```
+Okay, how's that different with Dynalink?
+
+With Dynalink, `DefaultBootstrapper` is giving you `java.lang.invoke.CallSite` objects that can intuitively handle any kind of object you throw at them:
+```java
+import java.lang.invoke.CallSite;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodType;
+import org.dynalang.dynalink.DefaultBootstrapper;
+
+Object[] coloredObjects = { new ColoredByField(), new ColoredByProperty() };
+
+CallSite setColorSite = DefaultBootstrapper.publicBootstrap(null, "dyn:setProp:color", MethodType.methodType(void.class, Object.class, String.class));
+MethodHandle setColor = setColorSite.dynamicInvoker();
+
+for(Object o: coloredObjects) {
+    setColor.invokeExact(o, "blue"); // all the magic happens here
+}
+```
+`setColor.invokeExact` will activate Dynalink's dynamic invocation machinery, and it will analyze and recognize for each object what's the correct way to set the color property. By the way, you asked it to create a property setter by specifying `"dyn:setProp:color"` as the operation argument to `publicBootstrap`. Since you will be creating several such operations, you can refactor the creation of that dynamic invoker into a handy method:
+```java
+public static MethodHandle createDynamicInvoker(String operation, Class returnType, Class... parameterTypes) {
+    return DefaultBootstrapper.publicBootstrap(null, operation, 
+        MethodType.methodType(returnType, parameterTypes)).dynamicInvoker();
+}
+```
+Armed with this, let's now write code that will both set all objects in an array to blue, and then print their colors to confirm it succeeded:
+```java
+MethodHandle setColor = createDynamicInvoker("dyn:setProp:color", void.class, Object.class, String.class);
+MethodHandle getColor = createDynamicInvoker("dyn:getProp:color", String.class, Object.class);
+
+Object[] coloredObjects = { new ColoredByField(), new ColoredByProperty() };
+
+for(Object o: coloredObjects) {
+    setColor.invokeExact(o, "blue");
+}
+for(Object o: coloredObjects) {
+    String color = (String)getColor.invokeExact(o);
+    System.out.println(o.getClass().getName() + ": " + color);
+}
+```
+This should print:
+```
+ColoredByField: blue
+ColoredByProperty: blue
+```
+The big deal here is that you have a _single_ call site in your code for setting the color on objects of arbitrary type, and a _single_ call site for getting it. Your code doesn't have to be aware of the types of the objects at all! And this is just the tip of the iceberg - read on for all the rest. If all you're interested is dynamic invocation from Java using the approach we just discussed, feel free to skip to the "Finally, the Metaobject Protocol" section. If you're interested in code generation and maybe writing your own language runtime, continue reading the next section.
+
+# Dynamically invoking other code from generated bytecode
+When you have a system that emits bytecode, and want to use dynamic invocation from it, you'll need to emit `INVOKEDYNAMIC` instructions that delegate their bootstrapping to Dynalink. In the most basic case, you'll use Dynalink's `DefaultBootstrapper` class, just as the previous Java example did.
+
+Let's suppose that you use the ASM 4 library to generate the JVM bytecode of your classes, and you want to emit an invokedynamic call for a property getter "color" that you'd expect to return a string. Here's what you do when generating code with ASM:
 
 ```java
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.MethodVisitor;
 import static org.objectweb.asm.Opcodes.H_INVOKESTATIC;
 
@@ -67,12 +149,11 @@ mv.visitInvokeDynamicInsn("dyn:getProp:color", "(Ljava/lang/Object;)Ljava/lang/S
 mv.visitInvokeDynamicInsn("dyn:getProp:shape", "(Ljava/lang/Object;)Ljava/lang/String;", BOOTSTRAP, BOOTSTRAP_ARGS);
 ```
 
-That's all there is to it! The system will do all the heavy lifting associated with finding and linking the exact code for the property getters based on the type of the argument passed in. Subsequent invocations with the same type will be fast as they'll go to the already linked method, and if the call site encounters a different type of an argument, it will silently repeat the linking process for the new type for you. Your code should equally query the color and the shape of a Ruby, JavaScript, or Python object, or for that matter, any Plain Old Java Object that happens to have a getColor() and getShape() methods.
+That's all there is to it! The system will do all the heavy lifting associated with finding and linking the exact code for the property getters based on the type of the argument passed in. Subsequent invocations with the same type will be fast as they'll go to the already linked method, and if the call site encounters a different type of an argument, it will silently repeat the linking process for the new type for you. Your code should equally query the color and the shape of a Ruby, JavaScript, or Python object, or for that matter, any Plain Old Java Object that happens to have a getColor() and getShape() methods, or public fields named "color" and "shape".
 
 If you look at the JavaDoc for the `DefaultBootstrapper` class, you'll see that it exposes two methods: `bootstrap` and `publicBootstrap`. The difference between the two is that `bootstrap` passes down the access context (the `MethodHandles.Lookup` object) it receives from the call site to the linkers, while `publicBootstrap` ignores it and always uses `MethodHandles.publicLookup()` instead. If your language runtime is happy with only accessing public methods, fields, and properties on POJOs, `publicBootstrap` gives you somewhat more lightweight call sites. Note that currently we don't even expose non-public members in the POJO linker; we do plan on doing it in the future, and there's no reason an existing language runtime couldn't already do it, so we already provide for the distinction on the bootstrap level. 
 
-If you're writing a language runtime
-------------------------------------
+# If you're writing a language runtime
 If you're writing a language runtime that exposes its own special kinds of objects, you will still want to generate all your call sites as above. However, in addition to being able to link dynamically to code in any language, you will also want the ability for any call sites to link to your own code. In simple terms, you want your runtime (as well as other users of Dynalink) to be able to query your objects for their color and shape...
 
 To achieve that, you need to go to the [org.dynalang.dynalink.linker](http://szegedi.github.com/dynalink/0.5/javadoc/org/dynalang/dynalink/linker/package-summary.html) package, and specifically you need to implement the [GuardingDynamicLinker](http://szegedi.github.com/dynalink/0.5/javadoc/org/dynalang/dynalink/linker/GuardingDynamicLinker.html) interface. Additionally, when you package your language runtime in a JAR file, you will need to add the fully qualified class name of your implementation to the file named `META-INF/services/org.dynalang.dynalink.linker.GuardingDynamicLinker` file, as Dynalink uses the JAR service mechanism to discover and automatically load all language-specific linkers in the classpath.
