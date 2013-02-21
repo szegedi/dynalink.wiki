@@ -39,7 +39,7 @@ public static void setAllColorToBlue(Object[] coloredObjects) {
     }
 }
 ```
-Okay, how's that different with Dynalink?
+Well, that's not terribly nice, is it? How does that change when you use Dynalink?
 
 With Dynalink, `DefaultBootstrapper` is giving you `java.lang.invoke.CallSite` objects that can intuitively handle any kind of object you throw at them:
 ```java
