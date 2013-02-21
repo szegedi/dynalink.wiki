@@ -1,0 +1,1 @@
+Work has not yet begun on 0.6. A list of changes will be added to this page as those changes are committed to the repo.
