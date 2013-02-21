@@ -438,6 +438,53 @@ The following operations are defined:
     ```java
     call.invokeExact(methodObj, thiz[, otherArgs...])
     ```
+Composite operations
+--------------------
+The metaobject protocol allows for composite operations. I.e. let's presume you're implementing a JavaScript runtime; JavaScript is notorious for not distinguishing the property, element, and method namespaces, but you still want to be able to integrate with POJOs and preserve the ability to either address POJO properties, methods, or Map elements with the JavaScript property access syntax. Then what you would do is emit these composite operations:
+* `obj.prop` would be compiled to `dyn:getProp|getElem|getMethod:prop`
+* `obj[x]` would be compiled to `dyn:getElem|getProp|getMethod`
+* `obj.prop()` would be compiled to `dyn:getMethod|getProp|getElem:prop` (followed by `dyn:call`)
+* `obj[x]()` would be compiled to `dyn:getMethod|getElem|getProp` (followed by `dyn:call`).
+
+Composite operations can often be linked just as efficiently as non-composite operations, because the linker can just ignore the operations it knows can never succeed, and stop looking after it finds an operation that will always succeed.
+
+The utility class `CallSiteDescriptorFactory` has a helper method for tokenizing a composite operation specification into its component operations.
+
+POJO Linker
+-----------
+The library ships with a linker for POJOs, which is used to link operations on objects that don't belong to any other dynamic language runtime. The usual method invocation and property getters/setters work on any Java object as you would expect them to. Fields can be accessed as properties unless there are explicit getter or setter methods for a property of the same name as the field. Additionally, `dyn:getElem`, `dyn:setElem`, and `dyn:getLength` operations work on Java arrays and `java.util` lists and maps (`dyn:getLength` works on any collection). `dyn:getMethod:${name}` retrieves objects that encapsulate all overloads with the specified name, and `dyn:call` on these objects is linked with overload resolution.
+
+The POJO linker only exposes public members of public classes. Furthermore, when JVM is running under security manager, the linker will prevent access to classes in restricted packages. Non-public (or restricted) classes can still be partially accessed and manipulated, though: if they implement public interfaces or have public superclasses, then their members declared through these public ancestors are accessible.
+
+Class and statics linking in POJO linker
+----------------------------------------
+Additionally, `java.lang.Class` objects have a virtual property named `static` that provides you with access to static fields and methods on that class. Static methods conforming to property getter and setter signatures are also exposed as properties on the `static` objects and will hide static fields of the same name. This so-called "static facet" (hey, we can only use the word "interface" for so many things) of classes is internally represented by instances of class `org.dynalang.dynalink.beans.StaticClass`. Currently, only public static fields and methods are accessible through the POJO linker. The library provides full transparent overloaded method resolution on static property setters, methods, and constructors. You can access the objects exposing the static facet of classes from Java using `StaticClass.forName(Class)`. 
+
+Note that construction of instances is also a static concern of a class, and as such the POJO linker won't link a `dyn:new` request on `java.lang.Class` instances, it will instead link a `dyn:new` request on `StaticClass` instances. Think of the distinction as follows: the Java language expression `java.lang.Integer` maps to a `StaticClass` instance and will expose the constructors, the `MIN_VALUE`, `MAX_VALUE`, `TYPE` fields, the `highestOneBit` method and so on, as well as respond to `dyn:new` as `new java.lang.Integer(1)` in Java would. On the other hand, `java.lang.Integer.class` returns the `java.lang.Class` object, which is practically just a POJO, part of JVM's exposure of runtime type information, a.k.a. reflection. It does not represent the static facet of the class, and we don't want to mix the two.
+
+As a convenience, `StaticClass` instances for array classes also support construction (even though these classes don't actually have constructors in JVM as their instances are created using the `NEWARRAY`/`ANEWARRAY`/`MULTIANEWARRAY` bytecode instructions instead of other objects' `NEW`) -- they expose a constructor that takes a single argument and creates an array of the expected type.
+
+As a further convenience, `StaticClass` instances expose inner classes as properties. If you have a static class for, say, `java.util.Map` interface, then doing a `dyn:getProp:Entry` will return the static class for `java.util.Map$Entry` interface. Both static inner classes and non-static inner classes are exposed in suc a manner. The only thing you have to pay attention to is that if you want to create an instance of a non-static inner class using `dyn:new`, you will need to pass an instance of the outer class explicitly as the first parameter to `dyn:new`.
+
+Manual overload selection
+-------------------------
+Dynalink strives to always be able to pick out the best overloaded method for the given arguments; a failure to unambiguously pick one when a human could is considered a bug (we don't know of any such case). However, sometimes, for performance reasons, a developer might want to pick out an overload themselves. In these cases, it is possible to address a Java method with specific signature, by appending the exact formal types of parameters in the method name. For example, if you know that you'll definitely be invoking `System.out.println` with a `String` argument, you can use
+```
+  dyn:callMethod:println(String)
+```
+or
+```
+  dyn:getMethod:println(String)
+```
+You have to separate multiple argument types with commas, and can use both primitive type names (`int`, `long`, etc.) unqualified class names, or qualified class names. The resolver is smart enough to only need unqualified class names as it is matching them against candidate formal argument class names, i.e. `dyn:getMethod:read(InputStream)` is sufficient instead of `dyn:getMethod:read(java.io.InputStream)`. It is only when you have two overloads of a method that have two different classes in the same argument position that have the same unqualified name but are in different packages that you need to use qualified names; this scenario should be extremely rare, i.e.:
+```
+public class TrickOrTreat {
+    public void fillBagWithCandy(com.acme.simple.Bag c) ...
+    public void fillBagWithCandy(com.acme.multi.Bag c) ...
+}
+```
+In this case, if you wanted to use manual overload selection for, you couldn't use `dyn:getMethod:fillBagWithCandy(Bag)` as there are two overloads that take an argument in the first place of a type named "Bag", but they're different types coming from different packages. As we said, this should be extremely rare.
+
 # Customizing the default bootstrapper
 The default bootstrapper is the simplest possible API to Dynalink. It is possible though that you might need to customize it. If you look at the [source code for the default bootstrapper](https://github.com/szegedi/dynalink/blob/master/src/main/java/org/dynalang/dynalink/DefaultBootstrapper.java) you'll see that it's just a thin wrapper around something called a `DynamicFactory`, and that it uses an implementation of a call site named `MonomorphicCallSite`. You are encouraged to explore the [documentation for `DynamicLinkerFactory`](http://szegedi.github.com/dynalink/0.5/javadoc/org/dynalang/dynalink/DynamicLinkerFactory.html) to understand how can you create customized dynamic linkers, as well as the documentation for [documentation for `RelinkableCallSite`](http://szegedi.github.com/dynalink/0.5/javadoc/org/dynalang/dynalink/RelinkableCallSite.html) and its subclasses (e.g. `ChainedCallSite`) to understand what other options do you have in this space.
 
@@ -549,270 +596,14 @@ new Thread(function() {
 ```
 If your JavaScript runtime provides conversion from any value to String (as it should, all JavaScript objects are convertible to strings) and also from any function to any single-method interface, the poor POJO linker will get confused because now the above function object can be applied to both `new Thread(String name)` and `new Thread(Runnable target)`. You'll need to have your linker also implement `ConversionComparator` to resolve this conflict, obviously telling the POJO linker to favor functions being converted into single-method interfaces instead of to strings.
 
-Finally, the Metaobject Protocol
---------------------------------
-Finally, what kind of invocations to provide? What method names and signatures to expect and react to? Also, what method names and signatures to emit in your own `invokedynamic` instructions? For purposes of interoperability, we'll reserve the method namespace `dyn` for the commonly-understood MOP, meaning every method name will start with `dyn:`. Also note that when we use the `INVOKEDYNAMIC` instruction, for sake of brevity we omit the business of specifying a bootstrap method that we already explained how to do previously.
-
-The operations are:
-
-1. Get property of an object with a constant name
-
-    Template: `"dyn:getProp:${name}"(any-object-type)any-type`
-
-    Example:
-    * Source code:
-            ```
-            obj.temperature
-            ```
-    * Bytecode:
-            ```
-            ALOAD 2 # assume obj is in 2nd local variable
-            INVOKEDYNAMIC "dyn:getProp:temperature"(Ljava/lang/Object;)Ljava/lang/Number;
-            ```
-
-    Your `GuardingDynamicLinker` should recognize `dyn:getProp:name` as a property getter for a fixed name.
-
-2. Set property of an object with a constant name
-
-    Template: `"dyn:setProp:${name}"(any-object-type,any-type)V`
-
-    Example:
-    * Source code:
-            ```
-            obj.temperature = 1;
-            ```
-    * Bytecode:
-            ```
-            ALOAD 2
-            ICONST_1
-            INVOKEDYNAMIC "dyn:setProp:temperature"(Ljava/lang/Object;I)V;
-            ```
-    Your `GuardingDynamicLinker` should recognize `dyn:setProp:name` as a property setter for a fixed name.
-
-3. Get property of an object with a non-constant identifier
-
-    Template: `"dyn:getProp"(any-object-type,any-type)any-type`
-
-    Example:
-    * Source code:
-            ```
-            var a = "temperature"; obj[a]
-            ```
-    * Bytecode:
-            ```
-            ALOAD 2 # assume 'obj' is in 2nd slot
-            ALOAD 3 # assume 'a' is in 3rd slot
-            INVOKEDYNAMIC "dyn:getProp"(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Number;
-            ```
-    Your `GuardingDynamicLinker` should recognize `dyn:getProp` as a property getter for a name that can change between invocations, and which is passed in the arguments to the method handle. You probably shouldn't return a method handle that is fixed for the current value of the identifier (albeit you could if you also build the assumption into the guard). The expectation is that this will result in too frequent relinking, so you'd rather return a method handle that uses the value of the name. `LinkerServices.asType()` should be used for ensuring that your returned method handle conforms to the call site. Note how the identifier argument can be of any type and is not restricted to a `java.lang.String`. The reasoning behind this is that not every language can prove the value will be a string at invocation time, and the language semantics can actually allow for, say, numeric IDs. Consider this in JavaScript:
-        ```
-        function x(d) {
-            var arrayAndDict = ["arrayElement"];
-            arrayAndDict.customProperty = "namedProperty";
-            return arrayAndDict[d ? 0 : "customProperty"];
-        }
-        ```
-    `x(true)` returns `"arrayElement"`, `x(false)` returns `"namedProperty"`. At the point of invocation, the type of the property identifier is not known in advance.
-
-4. Set property of an object with a non-constant identifier
-
-    Template: `"dyn:setProp"(any-object-type,any-type,any-type)V`
-
-    Example:
-    * Source code:
-            ```
-            var a = "temperature"; obj[a] = 1
-            ```
-    * Bytecode:
-            ```
-            ALOAD 2 # assume 'obj' is in 2nd slot
-            ALOAD 3 # assume 'a' is in 3rd slot
-            ICONST_1
-            INVOKEDYNAMIC "dyn:setProp"(Ljava/lang/Object;Ljava/lang/Object;I)V
-            ```
-    Your `GuardingDynamicLinker` should recognize `dyn:setProp` as a property setter for a name that can change between invocations, and which is passed in the arguments to the method handle. You probably shouldn't return a method handle that is fixed for the current value of the identifier (albeit you could if you also build the assumption into the guard). The expectation is that this will result in too frequent relinking, so you'd rather return a method handle that uses the value of the name. `LinkerServices.asType()` should be used for ensuring that your returned method handle conforms to the call site. Note how the identifier argument can be of any type and is not restricted to a `java.lang.String`. The reasoning behind this is that not every language can prove the value will be a string at invocation time, and the language semantics can actually allow for, say, numeric IDs. Consider this in JavaScript:
-    Your `GuardingDynamicLinker` should recognize `dyn:setprop` as a property setter for a name that can change between invocations, and which is passed in the arguments to the method handle. You probably shouldn't return a method handle that is fixed for the current value of the identifier (albeit you could if you also build the assumption into the guard). The expectation is that this will result in too frequent relinking, so you'd rather return a method handle that uses the value of the name. `LinkerServices.asType()` should be used for ensuring that your returned method handle conforms to the call site. Note how the identifier argument can be of any type and is not restricted to a `java.lang.String`.
-
-5. Get element of a container object
-
-    Template: `"dyn:getElem"(any-object-type,any-type)any-type`
-
-    Example:
-    * Source code:
-            ```
-            var a = "temperature"; obj[a]
-            ```
-    * Bytecode:
-            ```
-            ALOAD 2 # assume 'obj' is in 2nd slot
-            ALOAD 3 # assume 'a' is in 3rd slot
-            INVOKEDYNAMIC "dyn:getElem"(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Number;
-            ```
-    Very similar to `dyn:getProp`, except it can be used by languages that distinguish between namespaces of properties and keyspaces of container objects (arrays, lists, maps). All considerations in 3 apply. Additionally, if your language makes no distinction between the two, your `GuardingDynamicLinker` should respond to `dyn:getElem` identically as it would to `dyn:getProp`.
-    Note that you can also specify a fixed element ID i.e. `dyn:getElem:blue`; its signature would be `(any-object-type)any-type`.
-
-6. Set element of a container object
-
-    Template: `"dyn:setElem"(any-object-type,any-type,any-type)V`
-
-    Example:
-    * Source code:
-            ```
-            var a = "temperature"; obj[a] = 1
-            ```
-    * Bytecode:
-            ```
-            ALOAD 2 # assume 'obj' is in 2nd slot
-            ALOAD 3 # assume 'a' is in 3rd slot
-            ICONST_1
-            INVOKEDYNAMIC "dyn:setElem"(Ljava/lang/Object;Ljava/lang/Object;I)V
-            ```
-    Very similar to `dyn:setProp`, except it can be used by languages that distinguish between namespaces of properties and keyspaces of container objects (arrays, lists, maps). All considerations in 3 and 4 apply. Additionally, if your language makes no distinction between the two namespaces, your `GuardingDynamicLinker` should respond to `dyn:setElem` identically as it would to `dyn:setProp`.
-    Note that you can also specify a fixed element ID i.e. `dyn:setElem:blue`; its signature would be `(any-object-type,any-type)V`.
-
-6. Get length of a container object
-
-    Template: `"dyn:getLength"(any-object-type)I`
-
-    Example:
-    * Source code:
-            ```
-            a.length
-            ```
-    * Bytecode:
-            ```
-            ALOAD 2 # assume 'a' is in 2nd slot
-            INVOKEDYNAMIC "dyn:getLength"(Ljava/lang/Object)I
-            ```
-    Returns the length of a container object. Expected to work on Java arrays, collections, and maps, as well as any other languages' container types.
-
-7. Get method of an object with a constant name
-
-    Template: `"dyn:getMethod:${name}"(any-object-type)any-type`
-
-    Example:
-    * Source code:
-            ```
-            var fn = obj.doSomething
-            ```
-    * Bytecode:
-            ```
-            ALOAD 2 # assume obj is in 2nd local variable
-            INVOKEDYNAMIC "dyn:getMethod:doSomething"(Ljava/lang/Object;)Ljava/lang/Object;
-            ```
-    Very similar to `dyn:getProp`, except it can be used by languages that distinguish between namespaces of properties and methods. All considerations for `dyn:getProp` apply. Additionally, if your language makes no distinction between the two, your `GuardingDynamicLinker` should respond to `dyn:getMethod` identically as it would to `dyn:getProp`.
-
-8. Get method of an object with a variable name
-
-    Template: `"dyn:getMethod"(any-object-type,any-type)any-type`
-
-    Example:
-    * Source code:
-            ```
-            var fnName = "doSomething"
-            var fn = obj[fnName]
-            ```
-    * Bytecode:
-
-            ALOAD 2 # assume obj is in 2nd local variable
-            ALOAD 3 # assume fnName is in 3nd local variable
-            INVOKEDYNAMIC "dyn:getMethod"(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
-
-    Same as previous, but the name is passed as the argument and is not constant. 
-
-9. Create new instance
-
-    Template: `"dyn:new"(constructor[, any-arguments])Ljava/lang/Object;`
-
-    Example:
-    * Source code:
-            ```
-            new Something(any-arguments)
-            ```
-    * Bytecode:
-            ```
-            ALOAD 2 # assume 'Something' is in 2nd slot
-            ... various LOADs for other arguments...
-            INVOKEDYNAMIC "dyn:new"(any-arguments)Ljava/lang/Object;
-            ```
-    Constructs a new object. The first argument is an object that can construct new objects.
-
-10. Call a method on an object
-
-    Template: `"dyn:callMethod:${name}"(any-arguments)any-return-type`
-
-    Example:
-    * Source code:
-            ```
-            a.foo(args)
-            ```
-    * Bytecode:
-            ```
-            ALOAD 2 # assume 'a' is in 2nd slot
-            ... various LOADs for other arguments...
-            INVOKEDYNAMIC "dyn:callMethod:foo"(any-arguments)any-return-type;
-            ```
-    Invokes a method on an object. The first argument is the object on which the method is invoked.
-
-11. Call a callable object
-
-    Template: `"dyn:call"(any-object-type[, any-arguments])any-return-type`
-
-    Example:
-    * Source code:
-            ```
-            fn(args)
-            ```
-    * Bytecode:
-            ```
-            ALOAD 2 # assume 'fn' is in 2nd slot
-            ALOAD 3 # assume an implicit receiver is in 3nd slot
-            ... various LOADs for other arguments...
-            INVOKEDYNAMIC "dyn:call"(any-object-type[, any-arguments])any-return-type;
-            ```
-
-Composite operations
---------------------
-The metaobject protocol allows for composite operations. I.e. let's presume you're implementing a JavaScript runtime; JavaScript is notorious for not distinguishing the property, element, and method namespaces, but you still want to be able to integrate with POJOs and preserve the ability to either address POJO properties, methods, or Map elements with the JavaScript property access syntax. Then what you would do is emit these composite operations:
-* `obj.prop` would be compiled to `dyn:getProp|getElem|getMethod:prop`
-* `obj[x]` would be compiled to `dyn:getElem|getProp|getMethod`
-* `obj.prop()` would be compiled to `dyn:getMethod|getProp|getElem:prop` (followed by `dyn:call`)
-* `obj[x]()` would be compiled to `dyn:getMethod|getElem|getProp` (followed by `dyn:call`).
-
-Composite operations can often be linked just as efficiently as non-composite operations, because the linker can just ignore the operations it knows can never succeed, and stop looking after it finds an operation that will always succeed.
-
-The utility class `CallSiteDescriptorFactory` has a helper method for tokenizing a composite operation specification into its component operations.
-
-POJO Linker
------------
-The library ships with a linker for POJOs. Normally, when no other linker in the system can link an object, it is given to the POJO linker. The usual method invocation and property getters/setters work on any Java object as you would expect them to. Fields can be accessed as properties unless there are explicit getter or setter methods for a property of the same name as the field. Additionally, `dyn:getElem`, `dyn:setElem`, and `dyn:getLength` operations work on Java arrays and `java.util` lists and maps (`dyn:getLength` works on any collection). `dyn:getMethod:${name}` retrieves objects that encapsulate all overloads with the specified name, and `dyn:call` on these objects is linked with overload resolution.
-
-Class and statics linking in POJO linker
-----------------------------------------
-Additionally, `java.lang.Class` objects have a virtual property named `static` that provides you with access to static fields and methods on that class. Static methods conforming to property getter and setter signatures are also exposed as properties on the `static` objects and will hide static fields of the same name. This so-called "static facet" (hey, we can only use the word "interface" for so many things) of classes is internally represented by instances of class `org.dynalang.dynalink.beans.StaticClass`. Currently, only public static fields and methods are accessible through the POJO linker. The library provides full transparent overloaded method resolution on property setters, methods, and constructors. You can manually access the objects exposing the static facet of classes using `org.dynalang.dynalink.beans.StaticClass.forName(Class)`. Note that construction of instances is also a static concern of a class, and as such the POJO linker won't link a `dyn:new` request on `java.lang.Class` instances, it will instead link a `dyn:new` request on `StaticClass` instances. Think of the distinction as follows: the Java language expression `java.lang.Integer` maps to a `StaticClass` instance and will expose the constructors, the `MIN_VALUE`, `MAX_VALUE`, `TYPE` fields, the `highestOneBit` method and so on, as well as respond to `dyn:new` as `new java.lang.Integer(1)` in Java would. On the other hand, `java.lang.Integer.class` returns the `java.lang.Class` object, which is practically just a POJO, part of JVM's exposure of runtime type information, a.k.a. reflection. It does not represent the static facet of the class, and we don't want to mix the two.
-
-As a convenience, `StaticClass` instances for array classes also support construction (even though these classes don't actually have constructors in JVM as their instances are created using the `NEWARRAY`/`ANEWARRAY`/`MULTIANEWARRAY` bytecode instructions instead of other objects' `NEW`) -- they expose a constructor that takes a single argument and creates an array of the expected type.
-
-As a further convenience, `StaticClass` instances expose inner classes as properties. If you have a static class for, say, `java.util.Map` interface, then doing a `dyn:getProp:Entry` will return the static class for `java.util.Map$Entry` interface. Both static inner classes and non-static inner classes are exposed in suc a manner. The only thing you have to pay attention to is that if you want to create an instance of a non-static inner class using `dyn:new`, you will need to pass an instance of the outer class explicitly as the first parameter to `dyn:new`.
-
-Manual overload selection
--------------------------
-Dynalink strives to always be able to pick out the best overloaded method for the given arguments; a failure to unambiguously pick one when a human could is considered a bug (we don't know of any such case). However, sometimes, for performance reasons, a developer might want to pick out an overload themselves. In these cases, it is possible to address a Java method with specific signature, by appending the exact formal types of parameters in the method name. For example, if you know that you'll definitely be invoking `System.out.println` with a `String` argument, you can use
-```
-  dyn:callMethod:println(String)
-```
-or
-```
-  dyn:getMethod:println(String)
-```
-You have to separate multiple argument types with commas, and can use both primitive type names (`int`, `long`, etc.) unqualified class names, or qualified class names. The resolver is smart enough to only need unqualified class names as it is matching them against candidate formal argument class names, i.e. `dyn:getMethod:read(InputStream)` is sufficient instead of `dyn:getMethod:read(java.io.InputStream)`. It is only when you have two overloads of a method that have two different classes in the same argument position that have the same unqualified name but are in different packages that you need to use qualified names; this scenario should be extremely rare, i.e.:
-```
-public class TrickOrTreat {
-    public void fillBagWithCandy(com.acme.simple.Bag c) ...
-    public void fillBagWithCandy(com.acme.multi.Bag c) ...
-}
-```
-In this case, if you wanted to use manual overload selection for, you couldn't use `dyn:getMethod:fillBagWithCandy(Bag)` as there are two overloads that take an argument in the first place of a type named "Bag", but they're different types coming from different packages. As we said, this should be extremely rare.
+Metaobject Protocol - implementation considerations
+---------------------------------------------------
+Below are listed some considerations for how to implement the various metaobject protocol operations in your language linker.
+* For all operations, you have to ensure that the return value from `GuardingDynamicLinker.getGuardedInvocation()` conforms to the call site method type. You can do it automatically with `GuardedInvocation.asType(LinkerServices, MethodType)`, but it's up to you to use it; the framework doesn't call it automatically in order to not mask type mismatch errors accidentally.
+* For `dyn:getProp`, `dyn:setProp`, `dyn:getElem`, and `dyn:setElem` without a fixed identifier, your  `GuardingDynamicLinker` should recognize them as a property/element getter/setter for a name/index that can change between invocations, and which is passed in the arguments to the method handle. You probably shouldn't return a method handle that is fixed for the current value of the identifier/index (albeit you could if you also build the assumption into the guard). The expectation is that the variability of the identifier is high, and this will result in too frequent relinking, so you'd rather return a method handle that uses the value of the name on each invocation. Note how the identifier argument can be of any type and is not restricted to a `java.lang.String`, `java.lang.Integer`, etc. The reasoning behind this is that not every language can prove the value will be only a string or only a numeral at invocation time, and the language semantics can actually allow for, say, numeric IDs; see the JavaScript example in the earlier section on the metaobject protocol.
+* If your language doesn't have distinct namespaces for properties, elements, and methods, you should treat the operations on them identically within the semantic constraints of your language. As a typical example, a JavaScript implementation will provide basically same linkage for `dyn:getProp`, `dyn:getElem`, and `dyn:getMethod`, since for JavaScript objects, all three live in the same namespace. Small semantic deviations can occur, obviously, as `dyn:getMethod:foo` can return a linkage for `__noSuchMethod__` in case the addressed object has no property associated with the requested name, while `dyn:getProp:foo` could return `__noSuchProperty__`, etc.
+* Likewise, if your language doesn't have distinct namespaces for properties, elements, and methods, then when you're generating call sites, you should use composite methods to indicate operation on any kind of value (property, element, method) is acceptable; see the section on composite operations for details.
+* If you can, pay attention to the value of `LinkRequest.isCallSiteUnstable()`. The framework uses it to inform you that a call site has been relinked too many times (dynamic linker factory has a setter for specifying how many times is too many; by default it's 8); your linker implementation can use this flag to use an alternative linkage that would otherwise be less optimal for the actual arguments at the time of linkage, but has a broader guard and thus will relink less often. This way, your language runtime can detect call sites that are practically megamorphic, and provide linkage that adapts to the megamorphic nature of that call site.
 
 Advanced topic: Language runtime contexts
 -----------------------------------------
