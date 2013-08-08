@@ -1,0 +1,1 @@
+Development on 0.8 has not begun yet; this page will be updated as work progresses.
