@@ -1,16 +1,20 @@
 # Changes in 0.7 compared to 0.6
 
+## Summary
+
+This release mainly focuses on enhancements in interaction with Java security subsystems as well as a discovery mechanism for dynamic property and method names on beans, in addition to a number of bug fixes.
+
 ## Minor new features
 
 * `BeansLinker` now exposes methods to retrieve all known names of dynamically accessible properties and methods: `getReadableInstancePropertyNames(Class)`, `getWritableInstancePropertyNames(Class)`, `getInstanceMethodNames(Class)`, `getStaticReadablePropertyNames(Class)`,  `getStaticWritablePropertyNames(Class)`, and `getStaticMethodNames(Class)`.
 
 ## Improvements and fixes
 
-* Caller-sensitive JDK methods (those with `@sun.reflect.CallerSensitive` annotation) introduced in Oracle JDK 7u25 are correctly handled by Dynalink.
+* Caller-sensitive JDK methods (those with `@sun.reflect.CallerSensitive` annotation) introduced in Oracle Java 7u25 are correctly handled by Dynalink.
 * Fixed a bug in matching explicit method types to overloads. 
 * Fixed a bug in reporting the call site location in `DynamicLinker.getRelinkedCallSiteLocation()`.
 * `DynamicLinker.getRelinkedCallSiteLocation()` was renamed to `DynamicLinker.getLinkedCallSiteLocation()` to reflect that it can be used on first link event too. The old method name is kept around as deprecated for a while.
-* Thrown away code for zero-privilege lookup delegate; we're using public lookup again.
+* Thrown away code for zero-privilege lookup delegate; we're using public lookup again. While this eliminates some unnecessary complexity, it can cause issues when Dynalink is used with a SecurityManager on Java older than 7u25. It is therefore strongly recommended to only use Dynalink 0.7 with Java 7u25 or newer when run in an environment with a SecurityManager.
 * Judicious use of `doPrivileged` to retrieve class loaders when they're used internally.
 
 ## Backwards incompatible changes
