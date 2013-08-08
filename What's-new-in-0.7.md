@@ -9,9 +9,9 @@
 * Caller-sensitive JDK methods (those with `@sun.reflect.CallerSensitive` annotation) introduced in Oracle JDK 7u25 are correctly handled by Dynalink.
 * Fixed a bug in matching explicit method types to overloads. 
 * Fixed a bug in reporting the call site location in `DynamicLinker.getRelinkedCallSiteLocation()`.
+* `DynamicLinker.getRelinkedCallSiteLocation()` was renamed to `DynamicLinker.getLinkedCallSiteLocation()` to reflect that it can be used on first link event too. The old method name is kept around as deprecated for a while.
 * Thrown away code for zero-privilege lookup delegate; we're using public lookup again.
 * Judicious use of `doPrivileged` to retrieve class loaders when they're used internally.
-* `DynamicLinker.getRelinkedCallSiteLocation()` was renamed to `DynamicLinker.getLinkedCallSiteLocation()` to reflect that it can be used on first link event too. The old method name is kept around as deprecated for a while.
 
 ## Backwards incompatible changes
 
