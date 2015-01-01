@@ -2,9 +2,7 @@
 
 ## Summary
 
-In almost year and a half that passed  since 0.7, Dynalink has been quite successful as the cornerstone of the Nashorn JavaScript engine that is part of OpenJDK since Java 8. As such, it has matured a lot, and 0.8 is basically a release that brings the code on par with the version privately embedded into OpenJDK. The two versions are almost identical except for the package names, making it easy to prepare for eventual transition from a standalone version to the OpenJDK one. There is a separate document that outlines the differences between the OpenJDK version and the standalone version.
-
-There have been quite few changes, some visible, some less visible in the past a little more than a year since the 0.7 release.
+In almost year and a half that passed since 0.7 release, Dynalink has been quite successful as the cornerstone of the Nashorn JavaScript engine that is part of OpenJDK since Java 8. As such, it has matured a lot, and 0.8 is basically a release that brings the code on par with the version privately embedded into OpenJDK. The two versions are almost identical except for the package names, making it easy to prepare for eventual transition from a standalone version to the OpenJDK one. There is a separate document that outlines the differences between the OpenJDK version and the standalone version.
 
 ## Major new features
 
