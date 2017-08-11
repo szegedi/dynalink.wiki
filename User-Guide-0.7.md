@@ -19,7 +19,7 @@
   * [Cool, I want to define my own language type conversions!](#cool-i-want-to-define-my-own-language-type-conversions)
   * [Metaobject Protocol - implementation considerations](#metaobject-protocol---implementation-considerations)
   * [Advanced topic: Language runtime contexts](#advanced-topic-language-runtime-contexts)
-  * [Odds and ends](#odds-and-ends
+  * [Odds and ends](#odds-and-ends)
 
 # API documentation
 Comprehensive [API documentation](http://szegedi.github.com/dynalink/0.7/javadoc/index.html) in Javadoc format is available.
