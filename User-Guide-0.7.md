@@ -181,20 +181,17 @@ The following operations are defined:
     Example:
     * Dynamic langage source code:
 
-            ```
             obj.temperature
-            ```
+
     * Java:
-            ```java
+
             MethodHandle getTemperature = createDynamicInvoker("dyn:getProp:temperature", Number.class, Object.class);
             int temp = ((Number)getTemperature.invokeExact(obj)).intValue();
-            ```
+
     * Bytecode:
 
-            ```
             ALOAD 2 # assume obj is in 2nd local variable
             INVOKEDYNAMIC "dyn:getProp:temperature"(Ljava/lang/Object;)Ljava/lang/Number;
-            ```
 
 2. Set property of an object with a constant name
 
@@ -203,24 +200,18 @@ The following operations are defined:
     Example:
     * Dynamic langage source code:
 
-            ```
             obj.temperature = 1;
-            ```
 
     * Java:
 
-            ```java
             MethodHandle setTemperature = createDynamicInvoker("dyn:setProp:temperature", void.class, Object.class, Integer.class);
             setTemperature.invokeExact(obj, 1);
-            ```
 
     * Bytecode:
 
-            ```
             ALOAD 2
             ICONST_1
             INVOKEDYNAMIC "dyn:setProp:temperature"(Ljava/lang/Object;I)V;
-            ```
 
 3. Get property of an object with a non-constant identifier
 
@@ -229,25 +220,19 @@ The following operations are defined:
     Example:
     * Dynamic langage source code:
 
-            ```
             var a = "temperature"; obj[a]
-            ```
 
     * Java:
 
-            ```java
             String a = "temperature"
             MethodHandle getProperty = createDynamicInvoker("dyn:getProp", Number.class, Object.class, String.class);
             int temp = ((Number)getProperty.invokeExact(obj, a)).intValue();
-            ```
 
     * Bytecode:
 
-            ```
             ALOAD 2 # assume 'obj' is in 2nd slot
             ALOAD 3 # assume 'a' is in 3rd slot
             INVOKEDYNAMIC "dyn:getProp"(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Number;
-            ```
 
 This operation is useful as a property getter for a name that can change between invocations, and which is passed in the arguments to the method handle. The identifier argument is in fact allowed to be of any type and is not restricted to a `java.lang.String`. The reasoning behind this is that not every language can prove the value will be a string at invocation time, and the language semantics can actually allow for, say, numeric IDs. Consider this in JavaScript:
 
@@ -268,26 +253,20 @@ This operation is useful as a property getter for a name that can change between
     Example:
     * Dynamic langage source code:
 
-            ```
             var a = "temperature"; obj[a] = 1
-            ```
 
     * Java:
 
-            ```java
             String a = "temperature";
             MethodHandle setProperty = createDynamicInvoker("dyn:setProp", void.class, Object.class, String.class, Integer.class);
             setProperty.invokeExact(obj, "temperature", 1);
-            ```
 
     * Bytecode:
 
-            ```
             ALOAD 2 # assume 'obj' is in 2nd slot
             ALOAD 3 # assume 'a' is in 3rd slot
             ICONST_1
             INVOKEDYNAMIC "dyn:setProp"(Ljava/lang/Object;Ljava/lang/Object;I)V
-            ```
 
 5. Get element of a container object
 
@@ -296,25 +275,19 @@ This operation is useful as a property getter for a name that can change between
     Example:
     * Source code:
 
-            ```
             var a = "temperature"; obj[a]
-            ```
 
     * Java:
 
-            ```java
             String a = "temperature"
             MethodHandle getElem = createDynamicInvoker("dyn:getElem", Number.class, Object.class, String.class);
             int temp = ((Number)getElem.invokeExact(obj, a)).intValue();
-            ```
 
     * Bytecode:
 
-            ```
             ALOAD 2 # assume 'obj' is in 2nd slot
             ALOAD 3 # assume 'a' is in 3rd slot
             INVOKEDYNAMIC "dyn:getElem"(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Number;
-            ```
 
 Very similar to `dyn:getProp`, except it can be used by languages that distinguish between namespaces of properties and keyspaces of container objects (arrays, lists, maps). All considerations in 3 apply.     Note that you can also specify a fixed element ID i.e. `dyn:getElem:blue`; its signature would be `(any-object-type)any-type`.
 
@@ -325,26 +298,20 @@ Very similar to `dyn:getProp`, except it can be used by languages that distingui
     Example:
     * Source code:
 
-            ```
             var a = "temperature"; obj[a] = 1
-            ```
 
     * Java:
 
-            ```java
             String a = "temperature";
             MethodHandle setElem = createDynamicInvoker("dyn:setElem", void.class, Object.class, String.class, Integer.class);
             setElem.invokeExact(obj, "temperature", 1);
-            ```
 
     * Bytecode:
 
-            ```
             ALOAD 2 # assume 'obj' is in 2nd slot
             ALOAD 3 # assume 'a' is in 3rd slot
             ICONST_1
             INVOKEDYNAMIC "dyn:setElem"(Ljava/lang/Object;Ljava/lang/Object;I)V
-            ```
 
     Very similar to `dyn:setProp`, except it can be used by languages that distinguish between namespaces of properties and keyspaces of container objects (arrays, lists, maps). All considerations in 3 and 4 apply. Note that you can also specify a fixed element ID i.e. `dyn:setElem:blue`; its signature would be `(any-object-type,any-type)V`.
 
@@ -355,23 +322,17 @@ Very similar to `dyn:getProp`, except it can be used by languages that distingui
     Example:
     * Source code:
 
-            ```
             a.length
-            ```
 
     * Java:
 
-            ```java
             MethodHandle getLength = createDynamicInvoker("dyn:getLength", int.class, Object.class);
             int len = getLength.invokeExact(a);
-            ```
 
     * Bytecode:
 
-            ```
             ALOAD 2 # assume 'a' is in 2nd slot
             INVOKEDYNAMIC "dyn:getLength"(Ljava/lang/Object)I
-            ```
 
     Returns the length of a container object. Expected to work on Java arrays, collections, and maps, as well as any other languages' container types.
 
@@ -382,23 +343,17 @@ Very similar to `dyn:getProp`, except it can be used by languages that distingui
     Example:
     * Source code:
 
-            ```
             var fn = obj.doSomething
-            ```
 
     * Java:
 
-            ```java
             MethodHandle getDoSomething = createDynamicInvoker("dyn:getMethod:doSomething", Object.class, Object.class);
             Object fn = getDoSomething.invokeExact(obj);
-            ```
 
     * Bytecode:
 
-            ```
             ALOAD 2 # assume obj is in 2nd local variable
             INVOKEDYNAMIC "dyn:getMethod:doSomething"(Ljava/lang/Object;)Ljava/lang/Object;
-            ```
 
     Very similar to `dyn:getProp`, except it can be used by languages that distinguish between namespaces of properties and methods. All considerations for `dyn:getProp` apply.
 
@@ -409,26 +364,20 @@ Very similar to `dyn:getProp`, except it can be used by languages that distingui
     Example:
     * Source code:
 
-            ```
             var fnName = "doSomething"
             var fn = obj[fnName]
-            ```
 
     * Java:
 
-            ```java
             String fnName = "doSomething";
             MethodHandle getMethod = createDynamicInvoker("dyn:getMethod", Object.class, Object.class, String.class);
             Object fn = getDoSomething.invokeExact(obj, fnName);
-            ```
 
     * Bytecode:
 
-            ```
             ALOAD 2 # assume obj is in 2nd local variable
             ALOAD 3 # assume fnName is in 3nd local variable
             INVOKEDYNAMIC "dyn:getMethod"(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
-            ```
 
     Same as previous, but the name is passed as the argument and is not constant. 
 
@@ -439,24 +388,18 @@ Very similar to `dyn:getProp`, except it can be used by languages that distingui
     Example:
     * Source code:
 
-            ```
             new Something(any-arguments)
-            ```
 
     * Java:
 
-            ```java
             MethodHandle invokeCtor = createDynamicInvoker("dyn:new", Object.class, Object.class[, Object.class...]);
             Object newInstance = invokeCtor.invokeExact(Something[, args...]);
-            ```
 
     * Bytecode:
 
-            ```
             ALOAD 2 # assume 'Something' is in 2nd slot
             ... various LOADs for other arguments...
             INVOKEDYNAMIC "dyn:new"(any-arguments)Ljava/lang/Object;
-            ```
 
     Constructs a new object. The first argument is an object that can construct new objects. When trying to dynamically create instances of Java classes, make sure you understand the distinction between Dynalink's `StaticClass` object and `java.lang.Class` objects, there's a section below on this.
 
@@ -467,22 +410,18 @@ Very similar to `dyn:getProp`, except it can be used by languages that distingui
     Example:
     * Source code:
 
-            `obj.foo(args)`
+            obj.foo(args)
 
     * Java:
 
-            ```java
             MethodHandle callFoo = createDynamicInvoker("dyn:callMethod:foo", Object.class, Object.class[, Object.class...]);
             Object retval = callFoo.invokeExact(obj[, args...]);
-            ```
 
     * Bytecode:
 
-            ```
             ALOAD 2 # assume 'obj' is in 2nd slot
             ... various LOADs for other arguments...
             INVOKEDYNAMIC "dyn:callMethod:foo"(any-arguments)any-return-type;
-            ```
 
     Invokes a method on an object. The first argument is the object on which the method is invoked.
 
@@ -493,29 +432,25 @@ Very similar to `dyn:getProp`, except it can be used by languages that distingui
     Example:
     * Source code:
 
-            `fn(args)`
+            fn(args)
 
     * Java:
 
-            ```java
             MethodHandle call = createDynamicInvoker("dyn:call", Object.class, Object.class[, Object.class...]);
             Object retval = call.invokeExact(fn[, args...]);
-            ```
 
     * Bytecode:
 
-            ```
             ALOAD 2 # assume 'fn' is in 2nd slot
             ALOAD 3 # assume an implicit receiver is in 3nd slot
             ... various LOADs for other arguments...
             INVOKEDYNAMIC "dyn:call"(any-object-type[, any-arguments])any-return-type;
-            ```
 
     Calls a callable object. An example of a callable object is an object returned from a `dyn:getMethod` operation. If a callable object is itself an instance method of a class (and thus expects a "this" argument), you'll have to pass the "this" argument as the second argument:
 
-    ```java
-    call.invokeExact(methodObj, thiz[, otherArgs...])
-    ```
+```java
+call.invokeExact(methodObj, thiz[, otherArgs...])
+```
 
 Composite operations
 --------------------
